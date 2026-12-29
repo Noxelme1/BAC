@@ -461,7 +461,8 @@ final class TileCache implements AutoCloseable {
 			d.builds.add(new TileData.Built(f, x, z));
 		}
 		int sorts = b.getInt(), plants = count(b, 6);
-		if (plants > 0) {
+		// There may be sorts without a single plant.
+		if (sorts > 0) {
 			var to = d.trees.plants();
 			for (int i = 0; i < sorts; i++) {
 				to.looks.add((short) sprites[b.getInt()]);
@@ -474,7 +475,7 @@ final class TileCache implements AutoCloseable {
 		}
 		sorts = b.getInt();
 		int patches = count(b, 6);
-		if (patches > 0) {
+		if (sorts > 0) {
 			var to = d.trees.soil();
 			for (int i = 0; i < sorts; i++) {
 				to.looks.add(p[b.getShort()]);

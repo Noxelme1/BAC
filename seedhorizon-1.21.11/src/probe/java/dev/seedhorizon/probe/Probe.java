@@ -88,7 +88,15 @@ public class Probe implements ClientModInitializer {
 		}
 		if (mc.player == null || gone) return;
 		if (spot < 0) {
-			if (mc.screen != null) return;
+			if (mc.screen != null) {
+				// A mod's greeting, say.
+				if (++ticks % 200 == 0) {
+					say("closing " + mc.screen.getClass().getName());
+					mc.setScreen(null);
+				}
+				return;
+			}
+			ticks = 0;
 			String check = System.getProperty("probe.check", "");
 			if (!check.isEmpty()) {
 				gone = true;

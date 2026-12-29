@@ -92,6 +92,20 @@ final class SafetyTest {
 		var read = method("TileCache", "read", ByteBuffer.class);
 		byte[] good = (byte[]) write.invoke(null, new TileData());
 		read.invoke(null, ByteBuffer.wrap(good));
+		// Sorts of plants without a plant, with patches of ground behind them.
+		var odd = new TileData();
+		var plants = (dev.seedhorizon.Voxels) method("Voxels", "plants").invoke(odd.trees);
+		var soil = (dev.seedhorizon.Voxels) method("Voxels", "soil").invoke(odd.trees);
+		plants.looks.add((short) 0);
+		plants.tints.add(7);
+		soil.looks.add((short) 0);
+		soil.tints.add(9);
+		for (int i = 0; i < 3; i++) {
+			soil.pos.add(i + 5);
+			soil.kind.add((short) 0);
+		}
+		byte[] first = (byte[]) write.invoke(null, odd);
+		if (!java.util.Arrays.equals(first, (byte[]) write.invoke(null, read.invoke(null, ByteBuffer.wrap(first))))) throw new AssertionError("saved terrain reads differently from how it was written");
 		var r = new Random(5);
 		int refused = 0, taken = 0;
 		for (int i = 0; i < 1500; i++) {

@@ -6,9 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.SurfaceRules;
 import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
@@ -100,13 +105,27 @@ final class Skin {
 	/** Steps of 16 blocks, from 80 below the sea on: first those on land, then those under water. In shallow water it changes with every block, so there each of 16 depths counts for itself. */
 	private static final int HEIGHTS = 16;
 
-	private static final class Place extends SurfaceRules.Context {
-		private int gradientX, gradientZ;
+	/** What rules of mods get for the chunk: heights around the block in question, as steep as the ground is there. */
+	private static final class Slope extends ProtoChunk {
+		private int x, y, z, gradientX, gradientZ;
 
-		Place(SurfaceSystem system, RandomState random, Holder<Biome> biome, WorldGenerationContext world) {
-			super(system, random.mc, null, null, p -> biome, world, java.util.Set.of(biome));
-			// The game looks at the chunk for that, which is not there.
-			steep = () -> gradientZ >= 4 || gradientX <= -4;
+		Slope() { super(new ChunkPos(0, 0), UpgradeData.EMPTY, LevelHeightAccessor.create(0, 0), null, null); }
+
+		private static int over(int gradient, int d) { return Math.floorDiv(gradient * (d + 1), 2) - Math.floorDiv(gradient, 2); }
+
+		@Override public int getHeight(Heightmap.Types type, int x, int z) { return y + over(gradientX, (x & 15) - (this.x & 15)) + over(gradientZ, (z & 15) - (this.z & 15)); }
+	}
+
+	private static final class Place extends SurfaceRules.Context {
+		private final Slope slope;
+
+		Place(SurfaceSystem system, RandomState random, Holder<Biome> biome, WorldGenerationContext world) { this(new Slope(), system, random, biome, world); }
+
+		private Place(Slope slope, SurfaceSystem system, RandomState random, Holder<Biome> biome, WorldGenerationContext world) {
+			super(system, random.mc, slope, null, p -> biome, world, java.util.Set.of(biome));
+			this.slope = slope;
+			// The game looks at the chunk for that. This is quicker.
+			steep = () -> slope.gradientZ >= 4 || slope.gradientX <= -4;
 		}
 
 		/** Everything asked here is the surface, so the costly check for being near it always gets a yes. */
@@ -161,12 +180,16 @@ final class Skin {
 	/** The same for a block that had others on top; depth counts from 1. */
 	BlockState at(Holder<Biome> biome, int x, int y, int z, int depth, int water, int gradientX, int gradientZ) {
 		var r = of(biome);
-		r.context.gradientX = gradientX;
-		r.context.gradientZ = gradientZ;
+		var s = r.context.slope;
+		s.x = x;
+		s.y = y - 1;
+		s.z = z;
+		s.gradientX = gradientX;
+		s.gradientZ = gradientZ;
 		r.context.updateXZ(x, z);
 		r.context.updateY(depth, 64, water, y - 1);
-		var s = r.rule.tryApply(x, y - 1, z);
-		return s != null ? s : filler;
+		var b = r.rule.tryApply(x, y - 1, z);
+		return b != null ? b : filler;
 	}
 
 	/** Rock layers are the same in all biomes. */
