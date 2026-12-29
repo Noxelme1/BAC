@@ -52,6 +52,10 @@ final class LoadingTest {
 				return;
 			}
 			sp.getServer().runCommand("gamemode spectator @a");
+			if (System.getProperty("lodtest.only").equals("loading-self")) {
+				self(ctx, sp);
+				return;
+			}
 			if (System.getProperty("lodtest.only").equals("loading-endpics")) {
 				ctx.runOnClient(mc -> {
 					Config.INSTANCE.curvature = Config.Curvature.OFF;
@@ -122,6 +126,39 @@ final class LoadingTest {
 		ctx.runOnClient(mc -> arm());
 		try (var sp = save.open()) {
 			report(ctx, "open world again");
+		}
+	}
+
+	/** Seen from behind, ahead of the chunks: the player has to be there above the distant land as well. */
+	private static void self(ClientGameTestContext ctx, TestSingleplayerContext sp) {
+		PortalTest.pack(ctx);
+		sp.getServer().runCommand("gamemode creative @a");
+		sp.getServer().runCommand("item replace entity @a armor.chest with elytra");
+		ctx.runOnClient(mc -> {
+			mc.options.framerateLimit().set(30);
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		});
+		for (int i = 0; i < 2; i++) {
+			sp.getServer().runOnServer(s -> {
+				var p = s.getPlayerList().getPlayers().get(0);
+				p.getAbilities().flying = true;
+				p.onUpdateAbilities();
+			});
+			String to = 60000 + i * 20000 + " 170 " + i * 5000 + " 45 15";
+			sp.getServer().runCommand("tp @a " + to);
+			ctx.waitTicks(100);
+			int early = 0;
+			for (int k = 0; k < 160 && early < 2; k++) {
+				// 40 blocks a tick, faster than any chunk.
+				ctx.runOnClient(mc -> mc.player.setPos(mc.player.getX() - 28, mc.player.getY(), mc.player.getZ() + 28));
+				ctx.waitTicks(1);
+				boolean there = ctx.computeOnClient(mc -> mc.level.getChunkSource().getChunk(mc.player.getBlockX() >> 4, mc.player.getBlockZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) != null);
+				if (there || k < 60 + early * 60) continue;
+				ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions.of("lod-self-" + i + "-" + early++).withSize(1600, 900));
+			}
+			System.out.printf("LODTEST loading self %d: %d pictures before the chunk was there%n", i, early);
+			ctx.waitTicks(200);
+			ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions.of("lod-self-" + i + "-late").withSize(1600, 900));
 		}
 	}
 

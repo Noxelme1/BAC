@@ -136,6 +136,10 @@ public class Probe implements ClientModInitializer {
 			ab(mc);
 			return;
 		}
+		if (Boolean.getBoolean("probe.self")) {
+			self(mc);
+			return;
+		}
 		ticks++;
 		if (ticks % 200 == 0 && mc.level != null) say("dark after " + ticks / 20 + " s: " + open(mc.player.blockPosition()) + " of 49 open; " + why(mc));
 		if (ticks % 200 == 0) say(SeedHorizon.lods() == null ? "no lods" : (System.currentTimeMillis() - since) / 1000 + " s " + SeedHorizon.lods().waiting());
@@ -208,6 +212,23 @@ public class Probe implements ClientModInitializer {
 			say("done");
 			mc.stop();
 		}
+	}
+
+	private int flown, missed, shots;
+
+	/** Seen from behind and faster than the chunks: the player has to be there above the distant land as well. */
+	private void self(Minecraft mc) {
+		mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		mc.player.getAbilities().flying = true;
+		if (++flown < 200) return;
+		mc.player.setPos(mc.player.getX() - 28, 170, mc.player.getZ() + 28);
+		boolean there = mc.level.getChunkSource().getChunk(mc.player.getBlockX() >> 4, mc.player.getBlockZ() >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) != null;
+		missed = there ? 0 : missed + 1;
+		// The picture is the one of the tick before.
+		if (missed > 2 && flown > 260 + shots * 60) Screenshot.grab(mc.gameDirectory, "probe-self-" + shots++ + ".png", mc.getMainRenderTarget(), 1, c -> {});
+		if (shots < 2 && flown < 600) return;
+		say("self: " + shots + " pictures before the chunk was there");
+		next(mc);
 	}
 
 	private int ab = -1;

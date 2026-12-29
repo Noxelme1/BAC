@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.9.2 | Vulkan |
-| 26.3 | Fabric | 0.9.2 | OpenGL with Iris, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.9.2 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.2 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.9.2 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.9.2 | likewise |
+| 26.4.1 | Fabric | 0.9.3 | Vulkan |
+| 26.3 | Fabric | 0.9.3 | OpenGL with Iris, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.9.3 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.9.3 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.9.3 | likewise |
 
-Side editions 0.9.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.9.3: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -32,6 +32,7 @@ Side editions 0.9.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubb
 - **Speed 0.9.1 against 0.9.0 (26.4.1):** same fps, loading time and memory, graphics time the same or slightly lower (one run each, cap 90).
 - **End (0.9.2):** with BetterEnd nothing was to be seen in the distance for about 50 s, now it is there after 0.2 s and sharp after 5-8 s instead of 56-59 s (26.3, one run each). Two causes: far ground looked for buildings although none are shown there (`SeedTerrain.heights`), and the noise of the islands was worked out 625 times per question (`Islands` remembers it, bit for bit the same).
 - **Dark patches in the End** were the floors that close caves from below (`Mesher.bottom`); worlds without caves (`TileData.solid`) get none.
+- **Own player ahead of the chunks (0.9.3):** the game draws nobody whose chunk section is not built, so in third person the player vanished above distant land. `EntityVisibleMixin` always lets through the player and what they ride. Test: `loading-self`, on 1.21.x `-Pprobe.self=true`.
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
@@ -96,7 +97,7 @@ Ground rules of mods may ask the chunk for its slope (Nature's Spirit, Lithostit
 4. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.
 
 ## License
-Copyright (C) 2026 Noxelme1. BigAhhhChunks is under the GNU Lesser General Public License, version 3 only (`COPYING.LESSER`, which builds on `COPYING`). Versions up to 0.9.2 were released under the MIT license and stay so.
+Copyright (C) 2026 Noxelme1. BigAhhhChunks is under the GNU Lesser General Public License, version 3 only (`COPYING.LESSER`, which builds on `COPYING`). This holds for all versions.
 
 Parts by others keep their own licenses:
 - The seed search on servers is an adapted SeedCrackerX by KaptainWutax and 19MisterX98, MIT (`LICENSE_seedcrackerX`): `src/cracker`, `src/port26_*`.
