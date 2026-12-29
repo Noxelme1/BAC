@@ -4,15 +4,6 @@ Client mod for Minecraft: works out the land from the seed and shows it far beyo
 The visible name is **BigAhhhChunks**; mod id, folders and config are still called `seedhorizon`.
 This file replaces reading the chat again: look here first, then search the code graph, and only then open files.
 
-## Rules that apply
-- Answer the user in German, briefly. The world generation of the game is never changed.
-- Visible compromises only after asking. Trees should match the real ones.
-- Test games only on monitor 2, muted, at most 30 fps (measurements 60–120, short), 3 GB RAM, one at a time. Never close the user's games.
-- Test with shaders too. Finished jars only go to `D:\seedhorizon\<version>\`.
-- No code of others. SeedCrackerX is MIT (credit stays). JJThunder: all rights reserved, only tested for compatibility, never bundled.
-- The mod must not tell the player the seed. Seeds, server addresses and account data belong in no log and not in here.
-- Everything in this repository is in English.
-
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
