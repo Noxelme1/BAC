@@ -286,3 +286,8 @@ PER['Flora.java'] += [
 	('boolean small(Feature f)', 'boolean small(Feature<?> f)'),
 	('skin.top(near.getBiome(x, y, z), x, y + 1, z,', 'skin.top(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
 ]
+PER['Flora.java'] += [
+	('small(f.value().feature().value()) ? " small"', 'small(f.value().feature().value().feature()) ? " small"'),
+	('skin.at(near.getBiome(x, y, z), x, y + 1, z,', 'skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
+]
+PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]

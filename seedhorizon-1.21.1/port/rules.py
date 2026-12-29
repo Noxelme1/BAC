@@ -290,3 +290,8 @@ PER['Flora.java'] += [
 	('skin.top(near.getBiome(x, y, z), x, y + 1, z,', 'skin.top(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
 ]
 PER['Flora.java'] += [('@Override public BlockState setBlockState(BlockPos p, BlockState s, int flags) {', '@Override public BlockState setBlockState(BlockPos p, BlockState s, boolean moving) {'), ('Stage.this.setBlock(q, s, flags, 0);', 'Stage.this.setBlock(q, s, 0, 0);')]
+PER['Flora.java'] += [
+	('small(f.value().feature().value()) ? " small"', 'small(f.value().feature().value().feature()) ? " small"'),
+	('skin.at(near.getBiome(x, y, z), x, y + 1, z,', 'skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
+]
+PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]

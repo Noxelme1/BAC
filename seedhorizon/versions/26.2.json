@@ -48,7 +48,7 @@
 		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$SurfaceRule",
 		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$Context",
 		"extendable\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$Context",
-		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\t<init>\t(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/core/Registry;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;)V",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\t<init>\t(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V",
 		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tupdateXZ\t(II)V",
 		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tgetMinSurfaceLevel\t()I",
 		"accessible\tfield\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tsteep\tLnet/minecraft/world/level/levelgen/SurfaceRules$Condition;",
@@ -194,6 +194,10 @@
 			[
 				"new BlockPos(wx, by, wz)",
 				"new net.minecraft.core.BlockPos(wx, by, wz)"
+			],
+			[
+				"climates.at(c.sample(x, y, z))",
+				"climates.at(random.mc.sampler().sample(x, y, z))"
 			],
 			[
 				"Skin.system(random, filler, sea)",
@@ -348,6 +352,27 @@
 			[
 				"new FeaturePlacer(level, gen).placeWithBiomeCheck(steps.get(s).features().get(i), random, new BlockPos(",
 				"steps.get(s).features().get(i).placeWithBiomeCheck(level, gen, random, new BlockPos("
+			],
+			[
+				"\\t\\treturn f\\.getFeatures\\(\\)\\.anyMatch\\(h -> !h\\.value\\(\\)\\.getClass\\(\\).*?;\\n",
+				"\t\tboolean own = f.feature().unwrapKey().map(k -> !k.identifier().getNamespace().equals(\"minecraft\")).orElse(true);\n\t\treturn f.getFeatures().anyMatch(h -> !h.value().feature().getClass().getName().startsWith(\"net.minecraft.\") || own && !small(h.value().feature()));\n",
+				"regex"
+			],
+			[
+				"boolean small(Feature f)",
+				"boolean small(Feature<?> f)"
+			],
+			[
+				"skin.top(near.getBiome(x, y, z), x, y + 1, z,",
+				"skin.top(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,"
+			],
+			[
+				"small(f.value().feature().value()) ? \" small\"",
+				"small(f.value().feature().value().feature()) ? \" small\""
+			],
+			[
+				"skin.at(near.getBiome(x, y, z), x, y + 1, z,",
+				"skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,"
 			]
 		],
 		"Rules.java": [
