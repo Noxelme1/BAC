@@ -679,6 +679,9 @@ final class Flora {
 		return made;
 	}
 
+	/** Whether a biome has trees. */
+	boolean grows(Holder<Biome> biome) { return plan(biome).trees || planter != null && planter.grows(biome); }
+
 	/** Whether trees may grow in an area or reach into it. Asked on the quick ground, as most of the world is water and desert. */
 	boolean wooded(int ax, int az) {
 		prepare(ax - 1, az - 1, ax + 1, az + 1);
@@ -691,7 +694,7 @@ final class Flora {
 				if (x < -5 || z < -5 || x > 20 || z > 20 || g == TileData.NONE || a.biomes[i] == last) continue;
 				// Mangroves stand in the water, but not in the deep.
 				if (hasWater && g < sea - 8 && a.styles[i].pillars() != Pillars.ICEBERGS) continue;
-				if (plan(last = a.biomes[i]).trees || planter != null && planter.grows(last)) return true;
+				if (grows(last = a.biomes[i])) return true;
 			}
 		}
 		return false;

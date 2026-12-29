@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Block;
  * and the one before is deleted. Thread safe.
  */
 final class TileCache implements AutoCloseable {
-	private static final int MAGIC = 0x53484C35;
+	private static final int MAGIC = 0x53484C36;
 	/** One view with exact blocks around takes about 100 MB. */
 	private static final long FULL = 512L << 20, SMALL = 128L << 20;
 	/** Below this much free space the files stay small. */

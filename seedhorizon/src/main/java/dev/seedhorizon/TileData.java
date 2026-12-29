@@ -137,6 +137,14 @@ public final class TileData {
 		for (int i = 0; i < crown.length; i++) {
 			if (crown[i] == 0 || ground[i] == NONE || water[i] != NONE) continue;
 			var look = Looks.get(crownLook[i]);
+			// A single tree in the open does not turn all of the ground around it into leaves.
+			float part = Canopy.width(crown[i]) * Canopy.depth(crown[i]) / 256f;
+			if (part < .5f) {
+				int leaf = Looks.mul(look.topColor(), crownTint[i] & 0xFFFFFF);
+				topColor[i] = Looks.mix(topColor[i], leaf, part);
+				sideColor[i] = Looks.mix(sideColor[i], leaf, part);
+				continue;
+			}
 			ground[i] += Canopy.high(crown[i]) + Canopy.peak(crownMore[i]);
 			boolean snow = (crownTint[i] & Voxels.SNOWY) != 0;
 			sideLook[i] = topLook[i] = snow ? white : crownLook[i];

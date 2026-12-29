@@ -1327,8 +1327,9 @@ public final class SeedTerrain {
 			if (exact && !draft) t.trees = flora.collect(x0 - step, z0 - step, W * step, step <= Plants.STEP);
 			else {
 				boolean real = !draft && !rushed && step <= CANOPY_STEP;
-				if (step <= CROWN_STEP) crowns(t, style, barren, step, ox, oz, real);
-				if (!real) forestTint(t, style, barren, step);
+				var groves = real ? null : groves(style, step, ox, oz);
+				if (step <= CROWN_STEP) crowns(t, style, barren, groves, step, ox, oz, real);
+				if (!real) forestTint(t, style, barren, groves, step);
 			}
 			Cost.TREES.since(clock);
 		}
@@ -1542,11 +1543,50 @@ public final class SeedTerrain {
 	/** Up to this cell size a tree still covers a pixel or more. */
 	static final int CROWN_STEP = 32;
 
+	/** The trees of each biome, for land where nobody has worked them out yet. */
+	private final Map<Holder<Biome>, Grove> groves = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Looks at the real trees in a few places of a biome, all of them within the tile. Null if it has none or if that would take too long. */
+	private Grove grove(Surface.Style s, Surface.Style[] style, int step, int ox, int oz) {
+		var biome = s.holder();
+		var known = groves.get(biome);
+		if (known != null && known.done()) return known;
+		if (slow() || !far.grows(biome)) return null;
+		var places = new it.unimi.dsi.fastutil.longs.LongArrayList();
+		// First where the biome goes on to all sides.
+		for (int pass = 0; pass < 2 && places.isEmpty(); pass++) for (int k = 0; k < W * W && places.size() < Grove.PLACES; k++) {
+			int i = k * 1597 % (W * W), x = i % W, z = i / W;
+			if (style[i] != s || pass == 0 && (x == 0 || z == 0 || x == W - 1 || z == W - 1 || style[i - 1] != s || style[i + 1] != s || style[i - W] != s || style[i + W] != s)) continue;
+			long place = Shared.key(ox + x * step >> 6, oz + z * step >> 6);
+			if (!places.contains(place) && (known == null || !known.knows(place))) places.add(place);
+		}
+		if (places.isEmpty()) return known;
+		return groves.compute(biome, (b, old) -> {
+			if (old != null && old.done()) return old;
+			var g = new Grove(old);
+			for (int i = 0; i < places.size() && !g.done(); i++) {
+				long p = places.getLong(i);
+				int ax = (int) (p >> 32), az = (int) p;
+				if (g.knows(p)) continue;
+				if (LodManager.unwanted()) throw new java.util.concurrent.CancellationException();
+				g.learn(p, bare.collect(ax * 64, az * 64, 64), far.area(ax, az), b, sea, hasWater);
+			}
+			return g;
+		});
+	}
+
+	/** The groves of all biomes in a tile. */
+	private Map<Surface.Style, Grove> groves(Surface.Style[] style, int step, int ox, int oz) {
+		var all = new IdentityHashMap<Surface.Style, Grove>();
+		for (var s : style) if (s != null && !all.containsKey(s)) all.put(s, grove(s, style, step, ox, oz));
+		return all;
+	}
+
 	/**
-	 * Boxes in place of trees. real: around those that grow there. Otherwise, where nobody has worked them out yet, as many,
-	 * as wide and as high as the biome has on average.
+	 * Boxes in place of trees. real: around those that grow there. Otherwise, where nobody has worked them out yet, such as
+	 * grow elsewhere in the same biome.
 	 */
-	private void crowns(TileData t, Surface.Style[] style, boolean[] barren, int step, int ox, int oz, boolean real) {
+	private void crowns(TileData t, Surface.Style[] style, boolean[] barren, Map<Surface.Style, Grove> groves, int step, int ox, int oz, boolean real) {
 		t.crown = new int[W * W];
 		t.crownMore = new int[W * W];
 		t.crownTint = new int[W * W];
@@ -1572,6 +1612,15 @@ public final class SeedTerrain {
 				}
 			}
 			Surface.Style s = style[i];
+			var grove = groves == null || s == null ? null : groves.get(s);
+			if (grove != null) {
+				boolean wet = t.water[i] != NONE;
+				if (t.ground[i] == NONE || barren[i] || wet && t.water[i] - t.ground[i] > Grove.SHALLOW) continue;
+				if (grove.put(t, i, cell, Surface.hash(level.seed(), wx, wz), wet)) {
+					if (t.crown[i] != 0 && Looks.get(t.crownLook[i]).state().getBlock() != Blocks.PACKED_ICE && Surface.snowy(s, wx, t.ground[i] + Canopy.high(t.crown[i]), wz, sea)) t.crownTint[i] |= Voxels.SNOWY;
+					continue;
+				}
+			}
 			if (s == null || t.water[i] != NONE || t.ground[i] == NONE || s.trees().density() <= 0 || barren[i] || t.ground[i] <= sea && hasWater) continue;
 			var tr = s.trees();
 			long h = Surface.hash(level.seed(), wx, wz);
@@ -1592,9 +1641,18 @@ public final class SeedTerrain {
 	}
 
 	/** Beyond tree resolution a forest is just taller, leaf coloured ground. */
-	private void forestTint(TileData t, Surface.Style[] style, boolean[] barren, int step) {
+	private void forestTint(TileData t, Surface.Style[] style, boolean[] barren, Map<Surface.Style, Grove> groves, int step) {
 		for (int i = 0; i < style.length; i++) {
 			Surface.Style s = style[i];
+			var grove = groves == null || s == null ? null : groves.get(s);
+			if (grove != null && grove.cover() > 0) {
+				if (t.water[i] != NONE || t.ground[i] == NONE || barren[i]) continue;
+				float cover = grove.cover();
+				if (cover > .5f) t.topLook[i] = grove.look();
+				t.topColor[i] = Looks.mix(t.topColor[i], grove.leaf(), cover);
+				t.sideColor[i] = Looks.mix(t.sideColor[i], grove.leaf(), cover * .8f);
+				continue;
+			}
 			if (s == null || t.water[i] != NONE || t.ground[i] == NONE || s.trees().density() < .03f || barren[i] || t.ground[i] <= sea && hasWater) continue;
 			var tr = s.trees();
 			float cover = Math.min(.92f, tr.density() * (2 * tr.radius() + 1) * (2 * tr.radius() + 1) / (GRID * GRID) * .85f);

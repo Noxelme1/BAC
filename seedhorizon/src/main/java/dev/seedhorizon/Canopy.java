@@ -13,7 +13,7 @@ final class Canopy {
 	private static final int OUT = 16;
 	/** Leaves this far from a trunk do not belong to it. */
 	private static final int REACH = 8;
-	static final Canopy NONE = new Canopy(null);
+	static final Canopy NONE = new Canopy((Woods) null);
 	private static final int NOWHERE = Short.MIN_VALUE;
 
 	/**
@@ -43,9 +43,10 @@ final class Canopy {
 	static int peak(int m) { return m >>> 26; }
 
 	/** trees: relative to the corner of the area. */
-	Canopy(Voxels trees) {
-		if (trees == null || trees.size() == 0) return;
-		var w = new Woods(trees, AREA);
+	Canopy(Voxels trees) { this(trees == null || trees.size() == 0 ? null : new Woods(trees, AREA)); }
+
+	Canopy(Woods w) {
+		if (w == null) return;
 		for (int z = 0; z < 8; z++) for (int x = 0; x < 8; x++) keep(w.cell(x * 8, z * 8, 8), x * 8, z * 8, z * 8 + x);
 		for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) keep(w.cell(x * 16, z * 16, 16), x * 16, z * 16, 64 + z * 4 + x);
 	}
@@ -61,9 +62,24 @@ final class Canopy {
 		tint[to] = s.tint;
 	}
 
+	/** x and z are blocks within the area. */
+	static int index(int cell, int x, int z) { return cell == 8 ? z / 8 * 8 + x / 8 : 64 + z / 16 * 4 + x / 16; }
+
+	int more(int k) { return more[k]; }
+	int tint(int k) { return tint[k]; }
+	short look(int k) { return look[k]; }
+
+	/** A box with its heights above the foot of its trunk, or above g if it has none. 0 for none. */
+	int above(int k, int g) {
+		if (box[k] == 0) return 0;
+		if (root[k] != NOWHERE) g = root[k];
+		int h = Math.clamp(top[k] - g, 1, 255);
+		return box[k] | h | Math.clamp(foot[k] - g, 0, Math.min(63, h - 1)) << 26;
+	}
+
 	/** Puts the box of a cell into a tile. x and z are blocks within the area. */
 	void put(TileData t, int i, int cell, int x, int z) {
-		int k = cell == 8 ? z / 8 * 8 + x / 8 : 64 + z / 16 * 4 + x / 16;
+		int k = index(cell, x, z);
 		t.crown[i] = t.crownMore[i] = 0;
 		if (box[k] == 0) return;
 		int g = t.floor(i);
