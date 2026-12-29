@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.9.3 | Vulkan |
-| 26.3 | Fabric | 0.9.3 | OpenGL with Iris, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.9.3 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.9.3 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.9.3 | likewise |
+| 26.4.1 | Fabric | 0.10.0 | Vulkan |
+| 26.3 | Fabric | 0.10.0 | OpenGL with Iris, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.10.0 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.10.0 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.10.0 | likewise |
 
-Side editions 0.9.3: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.10.0: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -21,7 +21,7 @@ Side editions 0.9.3: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubb
 - `Grove` – the trees of a biome, learned from real ones in a few places. Used where nobody has worked out the trees themselves.
 - `Guide` – finds the cheap function whose zero is the ground. `Caves` – caves. `Skin`, `Surface` – top block, colours.
 - `Flora` – real trees and plants (`near` exact, `far`/`bare` quick). `Canopy` – real trees as boxes per cell of 8/16 blocks.
-- `Mesher` – faces of a tile. `Looks` – colours and textures. `LodRenderer` – drawing. `Veil` – leaves out what is hidden.
+- `Mesher` – faces of a tile. `Looks` – colours and textures. `LodRenderer` – drawing. `Veil` – leaves out what is hidden. `Joiner` – makes big faces of small ones. `Foliage` – leaves inside of real trees.
 - `Buildings` – structures. `Explored`, `Capture` – visited chunks on servers. `TileCache` – tiles on disk.
 - `Alpina`, `Tellus`, `Distant` – terrain mods. `IrisFar` – shaders for the distance. `src/cracker` – finding the seed on servers.
 - Releases: `build/releases.sh` puts finished versions on GitHub. Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
@@ -33,6 +33,9 @@ Side editions 0.9.3: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubb
 - **End (0.9.2):** with BetterEnd nothing was to be seen in the distance for about 50 s, now it is there after 0.2 s and sharp after 5-8 s instead of 56-59 s (26.3, one run each). Two causes: far ground looked for buildings although none are shown there (`SeedTerrain.heights`), and the noise of the islands was worked out 625 times per question (`Islands` remembers it, bit for bit the same).
 - **Dark patches in the End** were the floors that close caves from below (`Mesher.bottom`); worlds without caves (`TileData.solid`) get none.
 - **Own player ahead of the chunks (0.9.3):** the game draws nobody whose chunk section is not built, so in third person the player vanished above distant land. `EntityVisibleMixin` always lets through the player and what they ride. Test: `loading-self`, on 1.21.x `-Pprobe.self=true`.
+- **Fewer faces (0.10.0):** `Joiner` may run one rectangle through cells that lie in solid ground, as nobody sees them: 9-12 % fewer faces, about 8 % less memory on the card, same picture (26.4.1, compared within one run). `Mesher.buried` says what counts as solid. Only for our own shader, not with packs.
+- **Leaves (0.10.0):** `Foliage` leaves out faces between two leaf blocks of real chunks. `HIDDEN` (default) only where the leaf in front is closed in on all sides: 20 % of all near faces in a forest, no visible difference. `ALL` as in the video by xsoras: 48 %, but flat crowns look thinner. 26.3 with Sodium, Iris and a pack, near chunks only: 97 / 103 / 110 fps for off / hidden / all. Hooks: game, Fabric API (Indigo) and Sodium, one mixin each. Tests: part `foliage` of `PxTest` (stand low, real chunks have to be in reach), on 1.21.x `-Pprobe.foliage=true`.
+- **Vulkan on Windows (0.10.0):** the normal output waits in `vkQueuePresentKHR` (render thread 6-10 ms). The game's own option "Prefer DXGI Present" avoids that (2.1-4.8 ms, about as fast as OpenGL); `directPresent` turns it on. Only 26.4.x has it, so on 26.3 and 26.2 OpenGL is faster than Vulkan.
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.

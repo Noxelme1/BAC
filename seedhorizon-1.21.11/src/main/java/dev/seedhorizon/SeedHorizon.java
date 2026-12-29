@@ -470,6 +470,10 @@ public final class SeedHorizon implements ClientModInitializer {
 		if (lods != null) lods.threads();
 		// Everything else shows in the next frame, with the tiles that are there.
 		var c = Config.INSTANCE;
+		if (c.foliage != leaved) {
+			leaved = c.foliage;
+			if (level != null) Minecraft.getInstance().levelRenderer.allChanged();
+		}
 		if (!sources(c).equals(madeFrom)) {
 			madeFrom = sources(c);
 			builtWith = shapes(c);
@@ -487,6 +491,8 @@ public final class SeedHorizon implements ClientModInitializer {
 		if (lods != null) lods.rebuild(true);
 	}
 
+	/** How the real chunks were built. */
+	private static Foliage.Way leaved = Config.INSTANCE.foliage;
 	private static List<Boolean> shapes(Config c) { return List.of(c.enabled, c.trees, c.caves, c.structures, c.blocks, c.shade); }
 	private static List<Boolean> sources(Config c) { return List.of(c.waterFeatures, c.visitedOnly); }
 	private static List<Boolean> builtWith = shapes(Config.INSTANCE), madeFrom = sources(Config.INSTANCE);

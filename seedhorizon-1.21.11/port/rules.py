@@ -124,6 +124,7 @@ PER['Pace.java'] = [('import com.mojang.blaze3d.platform.FramerateLimitTracker;\
 PER['Warmup.java'] = [('mc.gui.overlay()', 'mc.getOverlay()')]
 FILES.remove('Rules.java')
 FILES.append('Joiner.java')
+FILES.append('Foliage.java')
 FILES += ['LodRenderer.java', 'Slab.java', 'ServerSeed.java', 'SettingsScreen.java']
 COMMON += [
 	(r'(\b\w+(?:\[\w+\])?)\.isSolidRender\(\)', r'\1.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)'),
@@ -182,7 +183,7 @@ PER['ServerSeed.java'] = [
 '''),
 	('\t\ttold = null;\n\t\tsuggested.clear();', '\t\ttold = null;\n\t\tgiven = null;\n\t\tsuggested.clear();'),
 ]
-PER['SettingsScreen.java'] = [(R(r'\t\t\t\ttoggle\("force_vulkan".*?\n'), ''), (R(r'\t\t\t\ttoggle\("portals".*?\n'), ''), (R(r'\t\t\t\ttoggle\("portal_shaders".*?\n'), ''),
+PER['SettingsScreen.java'] = [(R(r'\t\t\t\ttoggle\("force_vulkan".*?\n'), ''), (R(r'\t\t\t\tif \(Config\.DIRECT\).*?\n'), ''), (R(r'\t\t\t\ttoggle\("portals".*?\n'), ''), (R(r'\t\t\t\ttoggle\("portal_shaders".*?\n'), ''),
 	(R(r'\t\t\t\tcycle\("smooth".*?\n'), ''), ('CycleButton.builder(name, shown).withValues(values)', 'CycleButton.builder(name).withValues(values).withInitialValue(shown)'), ('minecraft.setScreenAndShow(parent)', 'minecraft.setScreen(parent)')]
 PIPE = 'dev.seedhorizon.gl.Painter.Kind'
 PER['LodRenderer.java'] = [
@@ -252,7 +253,7 @@ PER['compat/SodiumMenu.java'] = [('public final class SodiumMenu', '@net.caffein
 	('import net.caffeinemc.mods.sodium.api.config.option.OptionFlag;\n', ''),
 	(R(r'\n\t+\.addOption\(choice\("smooth".*?(?=\n)'), ''),
 	# find_seed stays
-	(R(r'\n\t+\.addOption\(toggle\("force_vulkan".*?(?=\n)'), '))'),
+	(R(r'\n\t+\.addOption\(toggle\("force_vulkan".*?\n.*?direct_present.*?(?=\n)'), '))'),
 	(R(r', b\.createOptionGroup\(\)\n\t+\.addOption\(toggle\("portals".*?(?=\n\t\})', re.S), '));'),
 ]
 COMMON += [(r'\.climateSettings\b(?!\()', '.getModifiedClimateSettings()')]
@@ -291,3 +292,5 @@ PER['Flora.java'] += [
 	('skin.at(near.getBiome(x, y, z), x, y + 1, z,', 'skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
 ]
 PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]
+
+PER['Config.java'] = PER.get('Config.java', []) + [(re.compile(r'\t/\*\* With Vulkan on Windows.*?OS\.WINDOWS;\n', re.S), '')]

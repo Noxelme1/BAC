@@ -125,6 +125,12 @@ public class Probe {
 		if (lods != null) say(lods.shown());
 		if (SPOTS[spot].split(",").length > 5) say("dark " + SPOTS[spot] + " at height " + (int) mc.player.getY() + ": " + open(mc.player.blockPosition()) + " of 49 chunks around show distant land");
 		Screenshot.grab(mc.gameDirectory, "probe-" + spot + ".png", mc.getMainRenderTarget(), c -> {});
+		if (Boolean.getBoolean("probe.foliage")) {
+			say("foliage " + Config.INSTANCE.foliage + ": asked " + dev.seedhorizon.Foliage.ASKED.sumThenReset() + ", left out " + dev.seedhorizon.Foliage.LEFT.sumThenReset());
+			dev.seedhorizon.Foliage.counting = true;
+			Config.INSTANCE.foliage = dev.seedhorizon.Foliage.Way.values()[new int[]{0, 2, 1}[spot % 3]];
+			SeedHorizon.settingsChanged();
+		}
 		if (Boolean.getBoolean("probe.ab")) {
 			ab = 0;
 			return;
