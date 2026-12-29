@@ -157,11 +157,20 @@ final class Flora {
 		everywhere = new Shared<>(k -> ground.all((int) (k >> 32), (int) k));
 		if (turning) for (var s : world.registries().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)) houseKinds[s.step().ordinal()]++;
 		for (var s : steps) for (PlacedFeature f : s.features()) if (f.getFeatures().anyMatch(h -> tall(h.value()))) wanted.add(f);
-		else if (f.getFeatures().anyMatch(h -> h.value() instanceof DiskFeature || h.value() instanceof LakeFeature)) soil.add(f);
+		else if (f.getFeatures().anyMatch(h -> h.value() instanceof DiskFeature || h.value() instanceof LakeFeature)) (buried(f) ? marks : soil).add(f);
 		for (int s = 0; s < steps.size(); s++) {
 			var data = steps.get(s);
-			for (PlacedFeature f : data.features()) if (!wanted.contains(f) && !soil.contains(f) && strange(f)) trials.put(s << 20 | data.indexMapping().applyAsInt(f), new Trial(f));
+			for (PlacedFeature f : data.features()) if (!wanted.contains(f) && !soil.contains(f) && !marks.contains(f) && strange(f)) trials.put(s << 20 | data.indexMapping().applyAsInt(f), new Trial(f));
 		}
+	}
+
+	/** Patches deep down. No one ever sees them, but some mods write down there what may grow above. */
+	private final Set<PlacedFeature> marks = Collections.newSetFromMap(new IdentityHashMap<>());
+
+	/** Whether that starts at a height of its own and never looks for the ground. */
+	private static boolean buried(PlacedFeature f) {
+		return f.placement().stream().anyMatch(m -> m instanceof net.minecraft.world.level.levelgen.placement.HeightRangePlacement)
+			&& f.placement().stream().noneMatch(m -> m instanceof HeightmapPlacement || m instanceof net.minecraft.world.level.levelgen.placement.EnvironmentScanPlacement);
 	}
 
 	/** By step << 20 | number: features that count the floors on their way down or start in the dark. For them the caves matter. */
@@ -379,6 +388,7 @@ final class Flora {
 		level.streams = streams;
 		for (int z = -4; z <= 16; z += 4) for (int x = -4; x <= 16; x += 4) biomes.add(level.at(bx + x, bz + z).biomes[(bz + z & 63) / 4 * 16 + (bx + x & 63) / 4]);
 		boolean shore = shore(biomes, bx, bz), land = land(level, bx, bz);
+		var deep = marks.isEmpty() || !exact || !land ? Set.<Holder<Biome>>of() : around(cx, cz);
 		var sites = buildings == null ? List.<Buildings.Site>of() : buildings.in(bx, bz, bx + 15, bz + 15, exact);
 		var placer = new FeaturePlacer(level, gen);
 		var random = new WorldgenRandom(new XoroshiroRandomSource(0));
@@ -404,8 +414,16 @@ final class Flora {
 				for (int i : plan.plants[s]) if (i <= last || land && meadows) run.add(i);
 				if (shore) for (int i : plan.soil[s]) run.add(i);
 			}
+			for (var b : deep) {
+				var lists = gen.getBiomeGenerationSettings(b).features();
+				if (s < lists.size()) for (var f : lists.get(s)) if (marks.contains(f.value())) run.add(data.indexMapping().applyAsInt(f.value()));
+			}
 			int[] order = run.toIntArray();
 			java.util.Arrays.sort(order);
+			if (FixedRegion.trace != null) for (var b : biomes) if (s < gen.getBiomeGenerationSettings(b).features().size()) for (var f : gen.getBiomeGenerationSettings(b).features().get(s)) {
+				int i = data.indexMapping().applyAsInt(f.value());
+				if (!run.contains(i)) FixedRegion.trace.look(false, cx, cz, "left out " + s + " " + i + " " + describe(f.value()) + (small(f.value().feature().value()) ? " small" : ""));
+			}
 			for (int index : order) {
 				if (hopeless.contains(s << 20 | index)) continue;
 				random.setFeatureSeed(turns == null ? decoration : turns.plant(decoration, s, index), index, s);
@@ -414,13 +432,13 @@ final class Flora {
 				try {
 					placer.placeWithBiomeCheck(data.features().get(index), random, origin);
 					if (!trials.isEmpty()) judge(s << 20 | index, level, before);
-					if (FixedRegion.trace != null) FixedRegion.trace.look(false, cx, cz, "step " + s + " " + data.features().get(index).feature().unwrapKey().map(k -> k.identifier().toString()).orElse("?") + " placed " + (level.placed.size() - before));
-				} catch (RuntimeException e) {
+					if (FixedRegion.trace != null) FixedRegion.trace.look(false, cx, cz, "step " + s + " " + index + " " + describe(data.features().get(index)) + " placed " + (level.placed.size() - before));
+				} catch (RuntimeException | LinkageError | AssertionError | StackOverflowError e) {
 					// A modded feature may want more than a surface. Its plants are missing then, nothing else.
 					if (!warned && world.level() != null) SeedHorizon.LOG.warn("Cannot preview feature {} of step {}", index, s, e);
 					warned = true;
 					// A tag that is not known here will not be next time. Corals want one. And a feature that insists on the game's own kind of world gets none.
-					if (e instanceof IllegalStateException || e instanceof ClassCastException) hopeless.add(s << 20 | index);
+					if (e instanceof IllegalStateException || e instanceof ClassCastException || e instanceof Error) hopeless.add(s << 20 | index);
 					if (failed != null) failed.merge(data.features().get(index).feature().value().getClass().getSimpleName() + ": " + String.valueOf(e).replaceAll("\\(.*", ""), 1, Integer::sum);
 				}
 			}
@@ -599,6 +617,11 @@ final class Flora {
 	/** Step << 20 | number of features that can never be shown. */
 	private final java.util.Set<Integer> hopeless = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+	/** For tests. */
+	private static String describe(PlacedFeature f) {
+		return f.feature().unwrapKey().map(k -> k.identifier().toString()).orElse(f.feature().value().getClass().getSimpleName()) + f.placement().stream().map(m -> m.getClass().getSimpleName().replaceAll("[a-z]|Placement", "")).toList();
+	}
+
 	/** For tests: features that could not be shown and why, or null. */
 	static java.util.Map<String, Integer> failed;
 
@@ -750,16 +773,22 @@ final class Flora {
 		});
 	}
 
+	/** Every biome in a chunk and those around it, in caves as well: the game places in a chunk what any of them has. */
+	private Set<Holder<Biome>> around(int cx, int cz) {
+		everywhere.prepare(cx - 1, cz - 1, cx + 1, cz + 1);
+		Set<Holder<Biome>> all = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) all.addAll(everywhere.get(cx + x, cz + z));
+		all.retainAll(gen.getBiomeSource().possibleBiomes());
+		return all;
+	}
+
 	private final class Turns {
 		private final java.util.BitSet[] there = new java.util.BitSet[steps.size()];
 		/** So much is placed before a step begins. */
 		private final int[] before = new int[houseKinds.length + 1];
 
 		Turns(int cx, int cz) {
-			everywhere.prepare(cx - 1, cz - 1, cx + 1, cz + 1);
-			Set<Holder<Biome>> all = Collections.newSetFromMap(new IdentityHashMap<>());
-			for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++) all.addAll(everywhere.get(cx + x, cz + z));
-			all.retainAll(gen.getBiomeSource().possibleBiomes());
+			var all = around(cx, cz);
 			for (int s = 0; s < there.length; s++) {
 				there[s] = new java.util.BitSet();
 				for (var b : all) there[s].or(kinds(b)[s]);
@@ -782,9 +811,9 @@ final class Flora {
 		for (int s = 0; s < n; s++) {
 			var index = steps.get(s).indexMapping();
 			// Flowers set before the trees matter as well: they decide where leaf litter fits, and that shifts all later random numbers.
-			int last = -1;
-			for (var f : lists.get(s)) if (wanted.contains(f.value()) || trials.containsKey(s << 20 | index.applyAsInt(f.value()))) last = Math.max(last, index.applyAsInt(f.value()));
-			trees |= last >= 0;
+			int last = -1, step = s;
+			for (var f : lists.get(s)) if (wanted.contains(f.value()) || marks.contains(f.value()) || trials.containsKey(s << 20 | index.applyAsInt(f.value()))) last = Math.max(last, index.applyAsInt(f.value()));
+			trees |= last >= 0 && lists.get(s).stream().anyMatch(f -> !marks.contains(f.value()) && (wanted.contains(f.value()) || trials.containsKey(step << 20 | index.applyAsInt(f.value()))));
 			lasts[s] = last;
 			var a = new IntOpenHashSet();
 			var b = new IntOpenHashSet();
@@ -793,7 +822,7 @@ final class Flora {
 				if (!Config.INSTANCE.waterFeatures && watery(f)) continue;
 				// The game's own patches only lie at the water. Those of mods lie anywhere, and trees do not grow on all of them.
 				if (soil.contains(f.value()) && (i > last || f.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))) b.add(i);
-				else if ((wanted.contains(f.value()) || soil.contains(f.value()) || trials.containsKey(s << 20 | i) || f.value().placement().stream().anyMatch(m -> m instanceof HeightmapPlacement))) a.add(i);
+				else if ((wanted.contains(f.value()) || soil.contains(f.value()) || marks.contains(f.value()) || trials.containsKey(s << 20 | i) || f.value().placement().stream().anyMatch(m -> m instanceof HeightmapPlacement))) a.add(i);
 			}
 			plants[s] = a.toIntArray();
 			patches[s] = b.toIntArray();
@@ -1020,11 +1049,24 @@ final class Flora {
 				if (open(x, y, z)) return Blocks.AIR.defaultBlockState();
 				if (y < g - 1 && open(x, y + 1, z) && source.skin(x >> 4, z >> 4) instanceof Skin skin) return skin.top(near.getBiome(x, y, z), x, y + 1, z, Integer.MIN_VALUE, 0, 0);
 			}
+			// Some mods write down in the lowest blocks what may grow above them.
+			if (y < minY + LOWEST && y < g - 4 && y >= minY) return lowest(x, y, z, g);
 			if (y < g - 4) return source.rock();
 			if (y == g - 1 && cover(x, g, z) instanceof BlockState c) return c;
 			Block top = at(x, z).styles[(z & 63) / 4 * 16 + (x & 63) / 4].top();
 			if (hasWater && g < pond(x, z)) top = top == Blocks.MUD ? top : Blocks.DIRT;
 			return (y == g - 1 || top != Blocks.GRASS_BLOCK && top != Blocks.PODZOL && top != Blocks.MYCELIUM ? top : Blocks.DIRT).defaultBlockState();
+		}
+
+		private static final int LOWEST = 4;
+		private BlockState[] lowest;
+
+		private BlockState lowest(int x, int y, int z, int g) {
+			int c = column(x, z), i = c * LOWEST + y - minY;
+			if (c < 0) return source.rock();
+			if (lowest == null) lowest = new BlockState[SIZE * SIZE * LOWEST];
+			if (lowest[i] == null) lowest[i] = source.skin(x >> 4, z >> 4) instanceof Skin skin ? skin.at(near.getBiome(x, y, z), x, y + 1, z, g - y, Integer.MIN_VALUE, 0, 0) : source.rock();
+			return lowest[i];
 		}
 
 		/** The block on top of the ground as the game lays it, or null if that is unknown. Trees do not grow on all of them. */

@@ -94,13 +94,13 @@ final class Buildings {
 			var origin = new BlockPos(middle.getX(), first.minY(), middle.getZ());
 			for (var p : pieces) if (p.getBoundingBox().intersects(in)) try {
 				p.postProcess(level, null, gen, random, in, chunk, origin);
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | LinkageError | AssertionError | StackOverflowError e) {
 				cancelled(e);
 				failed(e);
 			}
 			try {
 				structure.afterPlace(level, null, gen, random, in, chunk, new PiecesContainer(pieces));
-			} catch (RuntimeException e) {
+			} catch (RuntimeException | LinkageError | AssertionError | StackOverflowError e) {
 				cancelled(e);
 				failed(e);
 			}
@@ -129,13 +129,13 @@ final class Buildings {
 	}
 
 	/** Nobody wants the result any more, which must not be taken for "there is nothing". */
-	private static void cancelled(RuntimeException e) {
+	private static void cancelled(Throwable e) {
 		for (Throwable c = e; c != null; c = c.getCause()) if (c instanceof CancellationException x) throw x;
 	}
 
 	private static volatile boolean warned;
 
-	private static void failed(RuntimeException e) {
+	private static void failed(Throwable e) {
 		if (!warned) SeedHorizon.LOG.warn("A structure cannot be shown completely in the distance", e);
 		warned = true;
 	}
@@ -165,7 +165,7 @@ final class Buildings {
 			if (world.level() == null) return null;
 			var state = world.gen().createState(world.registries().lookupOrThrow(Registries.STRUCTURE_SET), world.random(), world.seed());
 			return new Buildings(world, terrain, state, models(world), world.level().dimension(), dark);
-		} catch (Exception e) {
+		} catch (Exception | LinkageError e) {
 			SeedHorizon.LOG.warn("Structures of the seed cannot be shown", e);
 			return null;
 		}
@@ -447,7 +447,7 @@ final class Buildings {
 		SeedTerrain.ASKS.set(terrain);
 		try {
 			return s.generate(kind, dimension, world.registries(), gen, gen.getBiomeSource(), world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED), world.random(), templates, world.seed(), chunk, world, s.biomes()::contains);
-		} catch (RuntimeException e) {
+		} catch (RuntimeException | LinkageError | AssertionError | StackOverflowError e) {
 			cancelled(e);
 			failed(e);
 			return null;

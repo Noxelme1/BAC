@@ -39,6 +39,8 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 public final class SeedTerrain {
 	/** Height of the boxes between whose corners the density is taken to be even. The game's own worlds use 8, mods sometimes less. */
 	private int sy = 8;
+	/** The same for near land, which has to be right to the block. In the End the game itself uses 4. */
+	private int nearSy = 8;
 	/** Remembers the last grid of the slow flat noises, which several functions share. Belongs to one dimension: others number their functions alike. */
 	/** The game's tools for one thread. Buffers are used again, as for its own chunks, instead of clearing gigabytes of fresh memory. */
 	private record Tools(SamplerContext context, DensityBufferPool pool) {}
@@ -142,7 +144,10 @@ public final class SeedTerrain {
 		farRules = rules == null ? null : rules.far();
 		pillars = rules == null || !hasWater ? null : new Pillars(random, sea);
 		materials = rules == null ? null : Skin.system(random, sea);
-		if (density != null && !level.type().hasCeiling()) sy = boxes();
+		if (density != null && !level.type().hasCeiling()) {
+			sy = boxes();
+			nearSy = sy == 4 || lowBoxes() ? 4 : sy;
+		}
 		var guide = !(gen instanceof NoiseBasedChunkGenerator n) || level.type().hasCeiling() ? Guide.NONE
 			: Guide.of(random, level.registries().lookupOrThrow(Registries.DENSITY_FUNCTION), n.generatorSettings().value().noiseRouter().depth(), density, this::sounded);
 		depth = guide.depth();
@@ -651,7 +656,7 @@ public final class SeedTerrain {
 			columns(g, pond, given, x0, z0, 1, n, n, quick);
 			uncut = g;
 		} else if (exact && gap == null) {
-			fine(g, est, n, n, x0, z0, 1, 4, sy, density);
+			fine(g, est, n, n, x0, z0, 1, 4, nearSy, density);
 			System.arraycopy(g, 0, uncut, 0, g.length);
 		} else if (exact) pond = exact(g, uncut, gap, seen, land, est, n, x0, z0);
 		else fine(g, est, n, n, x0, z0, 1, 8, sy, base);
@@ -746,7 +751,7 @@ public final class SeedTerrain {
 	}
 
 	/** For tests: how the shortcuts fit this world. */
-	public String kind() { return "density " + (density != null) + ", water " + hasWater + ", surfaced " + surfaced + ", slope " + slope + ", bias " + bias + ", spread " + spread + ", estimate from " + estimateOnly + ", quick biomes " + quickBiomes + ", ground without caves " + (base != density) + ", boxes " + sy + ", carved " + digs + ", sea " + sea + ", heights " + minY + "+" + height; }
+	public String kind() { return "density " + (density != null) + ", water " + hasWater + ", surfaced " + surfaced + ", slope " + slope + ", bias " + bias + ", spread " + spread + ", estimate from " + estimateOnly + ", quick biomes " + quickBiomes + ", ground without caves " + (base != density) + ", boxes " + sy + "/" + nearSy + ", carved " + digs + ", sea " + sea + ", heights " + minY + "+" + height; }
 
 	/** For tests: how many of n places get another biome near the surface than from the game. */
 	public String biomesWrong(int n) {
@@ -890,6 +895,19 @@ public final class SeedTerrain {
 		return wrong > places / 8 && lower < wrong ? 4 : 8;
 	}
 
+	/** Whether boxes 8 high are off by a block or two where lower ones are not. Much of the End is empty, so it takes more places. */
+	private boolean lowBoxes() {
+		int better = 0, worse = 0;
+		for (int k = 0; k < 160 && better + worse < 12; k++) {
+			int x = (int) (k * 0x9E3779B1L % 40000) & ~3, z = (int) (k * 0x85EBCA77L % 40000) & ~3, high = sounded(x, z, 8), low = sounded(x, z, 4);
+			if (high == low) continue;
+			int real = sounded(x, z, 1);
+			if (low == real) better++;
+			else if (high == real) worse++;
+		}
+		return better > 2 && better > worse * 2;
+	}
+
 	/** Compares the quick way to biomes with the game's in a few places. */
 	private boolean sameBiomes() {
 		var game = gen.getBiomeSource().createUncachedResolver(random);
@@ -992,7 +1010,7 @@ public final class SeedTerrain {
 		} else if (draft && est != null) {
 			fine(out, est, nx, nz, x0, z0, step, 8, sy, base, villages);
 		} else if (step == 1) {
-			fine(out, est, nx, nz, x0, z0, 1, 4, sy, density);
+			fine(out, est, nx, nz, x0, z0, 1, 4, nearSy, density);
 		} else if (est == null) {
 			// Every column of the End is expensive, so sample every other one. Mods stack thin islands there.
 			fine(out, null, nx, nz, x0, z0, step, Math.max(4, step * 2), step >= 16 && height <= 128 ? 2 * sy : sy, step >= 4 ? coarse : density);
@@ -1358,7 +1376,7 @@ public final class SeedTerrain {
 		if (withTrees) {
 			if (exact && !draft) {
 				t.trees = flora.collect(x0 - step, z0 - step, W * step, step <= Plants.STEP);
-				soil(t, style, step, half, ox, oz);
+				soil(t, flora, step, half, ox, oz);
 			}
 			else {
 				boolean real = !draft && !rushed && step <= CANOPY_STEP;
@@ -1376,25 +1394,34 @@ public final class SeedTerrain {
 		return t;
 	}
 
+	/** Gives a tile trees that were grown before, together with the patches and ponds that belong to them. */
+	void regrow(TileData t, Voxels trees, int x0, int z0, int step) {
+		t.trees = trees;
+		if (trees.soil == null) return;
+		int half = step < 4 ? step / 2 : step / 2 & ~3, ox = x0 - step + half, oz = z0 - step + half;
+		soil(t, near.knows(ox, oz, W * step, false) ? near : far, step, half, ox, oz);
+	}
+
 	/** Lays patches and ponds into the ground. */
-	private void soil(TileData t, Surface.Style[] style, int step, int half, int ox, int oz) {
+	private void soil(TileData t, Flora flora, int step, int half, int ox, int oz) {
 		var all = t.trees.soil;
 		if (all == null) return;
 		for (int k = 0; k < all.size(); k++) {
 			int p = all.pos.getInt(k), x = Voxels.x(p) - half, z = Voxels.z(p) - half, y = Voxels.y(p) + 1, kind = all.kind.getShort(k), wet = all.tints.getInt(kind);
 			if ((x | z) < 0 || x % step != 0 || z % step != 0) continue;
 			int i = z / step * W + x / step, g = t.ground[i];
-			if (g == NONE || style[i] == null || y > g || y < g - 12 || y < g && wet == NONE && y < g - 5) continue;
+			if (g == NONE || y > g || y < g - 12 || y < g && wet == NONE && y < g - 5) continue;
 			var block = Looks.get(all.looks.getShort(kind)).state().getBlock();
 			int level = wet != NONE && block != Blocks.LAVA ? wet : t.water[i];
 			t.ground[i] = (short) y;
 			t.water[i] = NONE;
-			surface(t, i, style[i], block, null, ox + x, y, oz + z, 0, 0, step, level);
+			surface(t, i, flora.styleAt(ox + x, oz + z), block, null, ox + x, y, oz + z, 0, 0, step, level);
 			if (block != Blocks.LAVA) continue;
 			if (t.light == null) java.util.Arrays.fill(t.light = new byte[W * W], (byte) 0xF0);
 			t.light[i] = (byte) 0xFF;
 		}
-		t.trees.soil = null;
+		// Only tiles of this size keep their trees when the rest is made again.
+		if (step != 4) t.trees.soil = null;
 	}
 
 	/** Adds water that stands in holes above the sea. */

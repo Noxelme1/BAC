@@ -300,7 +300,8 @@ final class TileCache implements AutoCloseable {
 		for (var h : d.builds) faces += h.faces().length + 3;
 		var plants = d.trees.plants;
 		int grown = plants == null ? 0 : plants.size();
-		var b = ByteBuffer.allocate(80 + over + grown * 6 + (plants == null ? 0 : plants.looks.size() * 8) + faces * 4 + cells * 34 + trees * 6 + kinds * 6 + (d.bands == null ? 0 : d.bands.length * 2) + (d.hollow == null ? 0 : cells * 2 + spans * 4));
+		var soil = d.trees.soil;
+		var b = ByteBuffer.allocate(80 + (soil == null ? 0 : soil.size() * 6 + soil.looks.size() * 6) + over + grown * 6 + (plants == null ? 0 : plants.looks.size() * 8) + faces * 4 + cells * 34 + trees * 6 + kinds * 6 + (d.bands == null ? 0 : d.bands.length * 2) + (d.hollow == null ? 0 : cells * 2 + spans * 4));
 		var p = new Palette();
 		// Differences to the neighbour pack better.
 		for (short[] a : new short[][]{d.ground, d.water}) {
@@ -358,6 +359,11 @@ final class TileCache implements AutoCloseable {
 			}
 			for (int i = 0; i < grown; i++) b.putInt(plants.pos.getInt(i));
 			for (int i = 0; i < grown; i++) b.putShort(plants.kind.getShort(i));
+		}
+		b.putInt(soil == null ? 0 : soil.looks.size()).putInt(soil == null ? 0 : soil.size());
+		if (soil != null) {
+			for (int i = 0; i < soil.looks.size(); i++) b.putShort(p.of(soil.looks.getShort(i))).putInt(soil.tints.getInt(i));
+			for (int i = 0; i < soil.size(); i++) b.putInt(soil.pos.getInt(i)).putShort(soil.kind.getShort(i));
 		}
 		var pictures = new StringBuilder();
 		for (int s : sprites.keySet()) pictures.append(Looks.spriteName(s)).append('\n');
@@ -465,6 +471,19 @@ final class TileCache implements AutoCloseable {
 			to.kind.ensureCapacity(plants);
 			for (int i = 0; i < plants; i++) to.pos.add(b.getInt());
 			for (int i = 0; i < plants; i++) to.kind.add(b.getShort());
+		}
+		sorts = b.getInt();
+		int patches = count(b, 6);
+		if (patches > 0) {
+			var to = d.trees.soil();
+			for (int i = 0; i < sorts; i++) {
+				to.looks.add(p[b.getShort()]);
+				to.tints.add(b.getInt());
+			}
+			for (int i = 0; i < patches; i++) {
+				to.pos.add(b.getInt());
+				to.kind.add(b.getShort());
+			}
 		}
 		return d;
 	}

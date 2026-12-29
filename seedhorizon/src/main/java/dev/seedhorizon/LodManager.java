@@ -1199,7 +1199,7 @@ public final class LodManager implements AutoCloseable {
 			// Once there is nothing else to do it is made again.
 			rushed |= d.guessed;
 			// From this far nobody sees that they were grown on a quicker ground.
-			if (grown != null) d.trees = grown;
+			if (grown != null) terrain.regrow(d, grown, t.x0, t.z0, t.step);
 			Cost.level(t.level, draft, System.nanoTime() - start);
 			if (cache != null && !draft && !deep) fresh = TileCache.write(d);
 		} else {

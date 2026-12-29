@@ -237,6 +237,13 @@ public final class Explored {
 				to.add(x, y, z, to.kindOf(from.looks.getShort(from.kind.getShort(i)), from.tints.getInt(from.kind.getShort(i))));
 			}
 		}
+		if (seed.soil != null) {
+			var from = seed.soil;
+			for (int i = 0; i < from.size(); i++) {
+				int p = from.pos.getInt(i), x = Voxels.x(p), z = Voxels.z(p), k = from.kind.getShort(i);
+				if (!known[((z + z0 >> 4) - cz0) * n + (x + x0 >> 4) - cx0]) out.soil().add(x, Voxels.y(p), z, out.soil.kindOf(from.looks.getShort(k), from.tints.getInt(k)));
+			}
+		}
 		t.trees = out;
 	}
 
