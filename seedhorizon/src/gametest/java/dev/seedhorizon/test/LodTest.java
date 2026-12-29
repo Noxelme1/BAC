@@ -162,7 +162,8 @@ public class LodTest implements FabricClientGameTest {
 			for (var f : saved) bytes += java.nio.file.Files.size(f);
 			var dir = saved.stream().filter(f -> f.getFileName().toString().equals("r.0.0.bin")).findFirst().orElseThrow().getParent();
 			var tile = new dev.seedhorizon.TileData();
-			boolean found = new dev.seedhorizon.Explored(dir).apply(tile, 0, 0, 1);
+			// Blocks not seen since the start need their pictures, which only the client's thread may ask for here.
+			boolean found = ctx.computeOnClient(mc -> new dev.seedhorizon.Explored(dir).apply(tile, 0, 0, 1));
 			System.out.printf("LODTEST saved %d files, %d KB, readable after closing: %s%n", saved.size(), bytes / 1024, found);
 			if (!found) throw new AssertionError("Explored chunks were not saved");
 		} catch (java.io.IOException e) {

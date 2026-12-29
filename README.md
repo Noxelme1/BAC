@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.9.0 | Vulkan |
-| 26.3 | Fabric | 0.9.0 | OpenGL with Iris, `-Pmc=26.3` |
-| 26.2 | Fabric | not released yet | `-Pmc=26.2`, differences in `versions/26.2` |
-| 1.21.11 | Fabric | 0.8.7 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.8.7 | likewise |
+| 26.4.1 | Fabric | 0.9.1 | Vulkan |
+| 26.3 | Fabric | 0.9.1 | OpenGL with Iris, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.9.1 (first release) | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.2 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.9.1 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.9.1 | likewise |
 
-Side editions: DHShaders 0.8.8 (`-Pfarshaders`), Gubby 0.8.9 (`-Pgubby`, 26.3 only).
+Side editions 0.9.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -27,14 +27,69 @@ Side editions: DHShaders 0.8.8 (`-Pfarshaders`), Gubby 0.8.9 (`-Pgubby`, 26.3 on
 - Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
 
 ## Settled results
-- **Security:** the seed search sent fake digging packets (risk of a kick or ban); fixed in the source of all versions, still in every released jar up to 0.9.0. Seed in the log, oversized chunks and broken cache files are fixed.
+- **Security:** the seed search sent fake digging packets (risk of a kick or ban); fixed in 0.9.1 for all versions, still in every released jar up to 0.9.0. Seed in the log, oversized chunks and broken cache files are fixed.
+- **Saved terrain:** tiles with sorts of plants but no plant were read wrongly and made again at every start (197 in one test run, now 0). `SafetyTest` checks writing against reading.
+- **Speed 0.9.1 against 0.9.0 (26.4.1):** same fps, loading time and memory, graphics time the same or slightly lower (one run each, cap 90).
+- **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
 - **Trees:** place, size and kind match the real ones up to cell size 16. Beyond that and in unfinished tiles there was one guessed kind per biome (forest = only oak), so kinds could not be told apart. `Grove` replaces that guess: mean colours now match in eight biomes and birches show among oaks. Learning blocked all threads at the start (tree time 10.6 s → 44.7 s), so it only happens when idle: tiles are marked `guessed` and made again (`LodManager.polish`), start time as before (10.6 s).
 
+## Generation mods
+How plants of mods get into the preview (`Flora`):
+- Every feature that is not plainly small is tried (`trials`). Once it has set something solid above the ground it counts as a tree, after 48 tries with nothing but grass it no longer runs.
+- Features get a stand-in world (`Stage`) and stand-in chunks (`Slate`). `ServerChunkCacheMixin` keeps them from loading real ones.
+- Features that count floors or scan up and down (`probing`) see the real caves (`SeedTerrain.hollow`). Otherwise their random numbers run differently from the game's.
+- Steps deep down (`marks`) run as well: WWOO writes blocks there that decide what grows above. For them the biomes of caves count, too.
+- Patches of sand, moss, podzol and ponds are kept as `Voxels.soil` and laid into the ground (`SeedTerrain.soil`).
+- Libraries that swap biomes by place (Biolith: Terrestria, Traverse, Promenade, Nature's Spirit) turn off the quick way to biomes (`sameBiomes`).
+- In the End near land is searched in boxes 4 high like in the game (`nearSy`), else the ground is off by up to 2 blocks.
+
+Tests, one mod at a time against the game itself: `build/getmods.py` (official downloads into `build/worldgen/<version>`, never part of the repository or a release), `build/gw.sh <version>` once, then `build/gm.sh <version> "slug slug"`. Older versions: `build/gp.sh`. While such a test runs, build no other 26.x version: Gradle deletes the classes of the version built before. Trace of a chunk: `-Dlodtest.trace=overworld:cx,cz`.
+
+Share of tree blocks (trunks and leaves) that are the very same as in the game, at spots spread over the world. `-` = not tested there.
+
+| Mod | 26.4.1 | 26.3 | 26.2 | 1.21.11 | 1.21.1 |
+|---|---|---|---|---|---|
+| none | 99.7 | 99.2-99.7 | 99.7 | 92-100 | 97-100 |
+| Terralith | 89 | 98.7 | 98.0 | 82-100 | 84-100 |
+| Tectonic | - | 100 | 100 | 100 | - |
+| Biomes O' Plenty | 100 | 100 | 100 | 93-100 | 99-100 |
+| Oh The Biomes We've Gone | - | - | - | 94-100 | 88-100, one grove 10 |
+| Nature's Spirit | - | - | - | - | 100 |
+| Regions Unexplored | - | - | - | - | 96-100 |
+| Traverse | - | - | 100 | 95-100 | - |
+| Terrestria | - | 100 | 100 | - | - |
+| Promenade | - | 99.7 | - | - | - |
+| Wilder Wild | - | 97.1 | 91.2 | 78-100 | - |
+| Clifftree | 96.3 | 97.4 | 88.8 | - | - |
+| Geophilic | - | 99.4 | - | - | - |
+| Lithosphere | - | 96.8 | - | - | - |
+| Continents, Terrain Slabs | - | 100 | - | - | - |
+| Nullscape | - | 99.7 | - | - | - |
+| Ecologics | - | 99.9 | - | - | - |
+| Natural Temperature | - | 96.5 | - | - | - |
+| Improved More Biomes | - | 98.5 | - | - | - |
+| Let's Do Blooming Nature | - | - | - | - | 75-99 |
+| William Wythers' Overhauled Overworld | - | 78.5 | - | - | - |
+| BetterEnd (End) | 57 | 65-94 | - | - | - |
+| Larion | - | - | - | - | 45-77 |
+
+On 26.3 also 95-99 %: Endercon, Stellarity Lite, Higher Heights, Moderner Beta (default world), Nyctophobia, Spooky Trees, Tellus (normal world), Towns and Towers. Nether mods load fine; distant land is not shown there.
+
+Known limits:
+- Big Globe has its own generator: ground partly right, no trees, slow (1.21.11). On 26.3 it needs a newer Fabric API and does not start by itself.
+- Larion shifts lookups across chunk borders, where the game rounds differently per chunk: ground up to a block off, and trees with it.
+- WWOO rebuilds its rock afterwards; about 900 ms a chunk.
+- BetterEnd works out every column by itself; far tiles take seconds.
+- JJThunder To The Max works on 26.2 and older only. Towns and Towers crashes by itself on 26.4.1.
+- Biomes O' Plenty's Endscraper and StringyCobweb cannot be previewed on 26.4.1.
+
+Ground rules of mods may ask the chunk for its slope (Nature's Spirit, Lithostitched). Up to 26.2 they get a stand-in (`Skin.Slope`), from 26.3 on the game hands over the slope itself.
+
 ## Open
-1. Measure fps with `Grove`, then carry it over to the ports.
-2. Show JJThunder with the best settings (`pixels` 1, `sharp` 128, 1920x1080, `mods` test with `-Plodtest.wait=300`); at the start it needs minutes until all is there.
-3. Better quality without losing fps, measured before and after.
-4. Test all versions, also with shaders; carry the changes over to the ports.
-5. New jars 0.9.1 for all versions, plus DHShaders and Gubby.
+1. BetterEnd: coarser far End tiles would load much faster, but look coarser. To be decided by the user.
+2. Oh The Biomes We've Gone on 1.21.1: one grove (palisade_grove) is mostly wrong.
+3. Larion: rounding per chunk of shifted lookups.
+4. Big Globe: trees of its own scripts.
+5. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.
