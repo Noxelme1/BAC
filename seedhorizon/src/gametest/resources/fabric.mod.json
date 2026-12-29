@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "seedhorizon-test",
+  "version": "1.0.0",
+  "name": "SeedHorizon tests",
+  "environment": "*",
+  "mixins": ["seedhorizon-test.mixins.json"],
+  "entrypoints": { "preLaunch": ["dev.seedhorizon.test.LandBench"], "fabric-client-gametest": ["dev.seedhorizon.test.Start"] },
+  "suggests": { "seedhorizon": "*" }
+}

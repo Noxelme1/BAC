@@ -1,0 +1,1 @@
+allprojects { afterEvaluate { tasks.register("printCp") { doLast { println "CP=" + sourceSets.main.compileClasspath.asPath } } } }

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.seedhorizon.gubby.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["GubbySkyMixin", "GubbyLevelMixin", "GubbyMobMixin", "GubbyDragonMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

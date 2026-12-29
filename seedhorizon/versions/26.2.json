@@ -1,0 +1,725 @@
+{
+	"after": "26.3",
+	"leaveOut": [
+		"PerlinNoiseMixin.java",
+		"LerpSamplerMixin.java",
+		"ShiftedNoiseMixin.java",
+		"SmearedPerlinNoiseMixin.java",
+		"PipelineCacheMixin.java",
+		"Noises.java",
+		"IrisDrawMixin.java",
+		"ChunkDrawsMixin.java",
+		"CompiledSectionMeshMixin.java",
+		"MeshDataMixin.java",
+		"RenderSectionMixin.java",
+		"SectionCompilerMixin.java",
+		"UberGpuBufferMixin.java",
+		"Faces.java",
+		"IrisDiscoverMixin.java",
+		"IrisSpirvMixin.java",
+		"IrisCacheMixin.java",
+		"ShaderCache.java",
+		"IrisMatrixMixin.java",
+		"WindowMixin.java"
+	],
+	"classtweakerWithout": [
+		"synth/GradientNoise",
+		"SmearedPerlinNoise",
+		"NoiseStack",
+		"densityfunction/",
+		"levelgen/material/",
+		"renderpearl",
+		"AbstractSpreadingStructurePlacement",
+		"ChunkDrawGroup"
+	],
+	"classtweaker": [
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/DensityFunctions$Marker",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/DensityFunctions$Marker$Type",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/DensityFunctions$HolderHolder",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/DensityFunctions$EndIslandDensityFunction",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/DensityFunctions$BeardifierMarker",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$SequenceRuleSource",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$SequenceRuleSource\t<init>\t(Ljava/util/List;)V",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$TestRuleSource",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$TestRuleSource\t<init>\t(Lnet/minecraft/world/level/levelgen/SurfaceRules$ConditionSource;Lnet/minecraft/world/level/levelgen/SurfaceRules$RuleSource;)V",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$BiomeConditionSource",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$NotConditionSource",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$Condition",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$SurfaceRule",
+		"accessible\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$Context",
+		"extendable\tclass\tnet/minecraft/world/level/levelgen/SurfaceRules$Context",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\t<init>\t(Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/core/Registry;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;)V",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tupdateXZ\t(II)V",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tgetMinSurfaceLevel\t()I",
+		"accessible\tfield\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tsteep\tLnet/minecraft/world/level/levelgen/SurfaceRules$Condition;",
+		"mutable\tfield\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tsteep\tLnet/minecraft/world/level/levelgen/SurfaceRules$Condition;",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceSystem\tgetBand\t(III)Lnet/minecraft/world/level/block/state/BlockState;",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/CaveWorldCarver\tgetCaveBound\t()I",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/CaveWorldCarver\tgetThickness\t(Lnet/minecraft/util/RandomSource;)F",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/CaveWorldCarver\tgetYScale\t()D",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/NetherWorldCarver\tgetCaveBound\t()I",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/NetherWorldCarver\tgetThickness\t(Lnet/minecraft/util/RandomSource;)F",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/carver/NetherWorldCarver\tgetYScale\t()D",
+		"accessible\tfield\tnet/minecraft/world/level/levelgen/carver/CaveCarverConfiguration\tfloorLevel\tLnet/minecraft/util/valueproviders/FloatProvider;",
+		"accessible\tfield\tnet/minecraft/world/level/biome/BiomeManager\tbiomeZoomSeed\tJ",
+		"mutable\tfield\tnet/minecraft/world/level/chunk/ChunkGenerator\tfeaturesPerStep\tLjava/util/function/Supplier;",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement\tsalt\t()I",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tupdateY\t(IIII)V",
+		"accessible\tfield\tnet/minecraft/world/level/levelgen/RandomState\tnoises\tLnet/minecraft/core/HolderGetter;"
+	],
+	"replace": {
+		"SeedTerrain.java": [
+			[
+				"import net.minecraft.world.level.chunk.CarverOutput;\n",
+				""
+			],
+			[
+				"import net.minecraft.world.level.levelgen.material.MaterialSystem;\n",
+				""
+			],
+			[
+				"import net.minecraft.world.level.levelgen.VerticalAnchor;\n",
+				""
+			],
+			[
+				"import net.minecraft.world.level.levelgen.carver.WorldCarver;",
+				"import net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver;"
+			],
+			[
+				"\\t/\\*\\* The game\\'s tools for one thread\\..*?private SamplerContext context\\(\\).*?\\n",
+				"",
+				"regex"
+			],
+			[
+				"(ScopedDensityBuffer sampled\\(DensitySampler sampler, DensityVolume v\\) \\{).*?\\n\\t\\}",
+				"$1 return sampler.sample(v); }",
+				"regex"
+			],
+			[
+				"private final MaterialSystem materials;",
+				"private final net.minecraft.world.level.levelgen.SurfaceSystem materials;"
+			],
+			[
+				"new Skin.Rules(s.materialRule().value())",
+				"new Skin.Rules(s.surfaceRule())"
+			],
+			[
+				"aquifers = s.aquifers().orElse(null);",
+				"aquifers = s.isAquifersEnabled();"
+			],
+			[
+				"private Aquifer.Config aquifers;",
+				"private boolean aquifers;"
+			],
+			[
+				"gen.getBaseColumn((int) (k / 8 * 6000 + k * 0x9E3779B1L % 500), (int) (k * 0x85EBCA77L % 500), level, random)",
+				"gen.getBaseColumn((int) (k / 8 * 6000 + k * 0x9E3779B1L % 500), (int) (k * 0x85EBCA77L % 500), level, random.mc)"
+			],
+			[
+				"aquifers == null \\? Aquifer\\.createDisabled\\(fluids\\) : aquifers\\.create\\(.*?fluids\\)\\);",
+				"aquifers ? random.aquifer(lastX * 64, lastZ * 64, fluids) : Aquifer.createDisabled(fluids));",
+				"regex"
+			],
+			[
+				"last.computeSubstance(x, y, z, d)",
+				"last.computeSubstance(new DensityFunction.SinglePointContext(x, y, z), d)"
+			],
+			[
+				"\\bWorldCarver>",
+				"ConfiguredWorldCarver<?>>",
+				"regex"
+			],
+			[
+				"if (c instanceof CaveWorldCarver cave) {",
+				"if (c.worldCarver() instanceof CaveWorldCarver cave && c.config() instanceof net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration how) {"
+			],
+			[
+				"digger.caves(cave, r -> cave.y().sample(r, context), dice, from);",
+				"digger.caves(cave, how, r -> how.y.sample(r, context), dice, from);"
+			],
+			[
+				"c\\.carve\\(context, dice, new ChunkPos\\(tx, tz\\), from, new CarverOutput\\(\\) \\{.*?\\}\\);",
+				"c.carve(context, new Dug(new ChunkPos(tx, tz), level, level.registries(), (bx, by, bz) -> { if (by >= low && by <= high) digger.set(ox + (bx & 15), by, oz + (bz & 15)); }), p -> any, dice, Aquifer.createDisabled(fluids), from, new net.minecraft.world.level.chunk.CarvingMask(height, minY));",
+				"regex"
+			],
+			[
+				"\tprivate static final int MOST_CARVERS = 8;",
+				"\tprivate net.minecraft.world.level.levelgen.carver.CarvingContext digger(int x0, int z0) {\n\t\tvar n = (NoiseBasedChunkGenerator) gen;\n\t\treturn new net.minecraft.world.level.levelgen.carver.CarvingContext(n, level.registries(), level, null, random.mc, n.generatorSettings().value().surfaceRule());\n\t}\n\n\tprivate static final int MOST_CARVERS = 8;"
+			],
+			[
+				"\\t/\\*\\* For tests\\. \\*/\\n\\tpublic String why\\(.*?\\n\\t\\}\\n",
+				"",
+				"regex"
+			],
+			[
+				"\\t\\tvar climate = random\\.createClimateSampler\\(context\\(\\)\\);\\n\\t\\tvar blocks = .*?\\n\\t\\t\\};",
+				"\t\tvar r = random.biomes(source);\n\t\treturn (i, x, y, z) -> r.getNoiseBiome(x >> 2, (hasWater ? Math.max(y, sea) : y) >> 2, z >> 2);",
+				"regex"
+			],
+			[
+				"var c = random.createClimateSampler(context());",
+				"var c = random.climate();"
+			],
+			[
+				"c\\.(temperature|humidity|continentalness|erosion|weirdness)\\(\\)\\.sampler\\(\\)",
+				"c.$1()",
+				"regex"
+			],
+			[
+				"tools.get().pool.garbageCollect();\n",
+				""
+			],
+			[
+				"([\\w.]+\\.getBiomeSource\\(\\)|source)\\.create(Uncached|Caching)Resolver\\((world\\.random\\(\\)|random)\\)",
+				"$3.biomes($1)",
+				"regex"
+			],
+			[
+				"\\t\\tvar more = sampled\\(beard, v\\);.*?more\\.close\\(\\);\\n",
+				"\t\tfor (int z = 0; z < v.nz; z++) for (int x = 0; x < v.nx; x++) for (int y = 0; y < v.ny; y++) {\n\t\t\tdouble more = beard.compute(new DensityFunction.SinglePointContext(v.x + x * v.sx, v.y + y * v.sy, v.z + z * v.sz));\n\t\t\tint i = v.indexUnchecked(x, y, z);\n\t\t\tif (more != 0) buf.set(i, buf.get(i) + more);\n\t\t}\n",
+				"regex"
+			],
+			[
+				"reader.biomes.getBiome(wx, by, wz)",
+				"reader.biomes.getBiome(new BlockPos(wx, by, wz))"
+			],
+			[
+				"step, level, random);",
+				"step, level, random.mc);"
+			],
+			[
+				"buf.set(i, buf.get(i) + more);",
+				"buf.set(i, (float) (buf.get(i) + more));"
+			],
+			[
+				"new BlockPos(wx, by, wz)",
+				"new net.minecraft.core.BlockPos(wx, by, wz)"
+			],
+			[
+				"Skin.system(random, filler, sea)",
+				"random.materialSystem()"
+			],
+			[
+				"random.surfaceSystem()",
+				"random.materialSystem()"
+			],
+			[
+				"var context = new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level);",
+				"var context = digger(x0, z0);"
+			],
+			[
+				"BiomeResolver biomes =",
+				"net.minecraft.world.level.biome.BiomeManager.NoiseBiomeSource biomes ="
+			],
+			[
+				"import net.minecraft.world.level.biome.BiomeResolver;\n",
+				""
+			],
+			[
+				"return f instanceof net\\.minecraft\\.world\\.level\\.levelgen\\.densityfunction\\.op\\.InterpolatedFunction i .*?;",
+				"return f;",
+				"regex"
+			]
+		],
+		"Guide.java": [
+			[
+				"import net.minecraft.world.level.levelgen.densityfunction.DfRewriteRule;\n",
+				""
+			],
+			[
+				"\\t/\\*\\* Everything a function is made of\\. \\*/.*?\\n\\t\\}\\n\\n",
+				"",
+				"regex"
+			],
+			[
+				"collect(density, parts);",
+				"RandomState.collect(density, parts);"
+			],
+			[
+				" && f.domainAxes() == DensityFunction.ALL_AXES",
+				""
+			]
+		],
+		"Digger.java": [
+			[
+				"void caves(CaveWorldCarver c, ",
+				"void caves(CaveWorldCarver c, net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration how, "
+			],
+			[
+				"int count = c.count().sample(dice);",
+				"int count = dice.nextInt(dice.nextInt(dice.nextInt(c.getCaveBound()) + 1) + 1);"
+			],
+			[
+				"c.horizontalRadiusMultiplier()",
+				"how.horizontalRadiusMultiplier"
+			],
+			[
+				"c.verticalRadiusMultiplier()",
+				"how.verticalRadiusMultiplier"
+			],
+			[
+				"first = c.startVerticalRadiusMultiplier().sample(dice), floor = c.floorLevel().sample(dice)",
+				"first = c.getYScale(), floor = how.floorLevel.sample(dice)"
+			],
+			[
+				"c.roomVerticalRadiusMultiplier()",
+				"how.yScale"
+			],
+			[
+				"thick = c.thickness().sample(dice);\n\t\t\t\tif (c.weirdThicknessBias() && dice.nextInt(10) == 0) thick *= dice.nextFloat() * dice.nextFloat() * 3 + 1;",
+				"thick = c.getThickness(dice);"
+			],
+			[
+				"Mth.sin(1.5707963705062866)",
+				"Mth.sin(1.5707964F)"
+			]
+		],
+		"Pillars.java": [
+			[
+				"import net.minecraft.world.level.levelgen.synth.Noise;",
+				"import net.minecraft.world.level.levelgen.synth.NormalNoise;"
+			],
+			[
+				"private final Noise needle",
+				"private final NormalNoise needle"
+			],
+			[
+				"(needle|needleRoof|needleSurface|berg|bergRoof|bergSurface)\\.get\\(",
+				"$1.getValue(",
+				"regex"
+			]
+		],
+		"Buildings.java": [
+			[
+				"([\\w.]+\\.getBiomeSource\\(\\)|source)\\.create(Uncached|Caching)Resolver\\((world\\.random\\(\\)|random)\\)",
+				"$3.biomes($1)",
+				"regex"
+			],
+			[
+				"startsForStructure(int cx, int cz, Predicate<Structure> which) {",
+				"startsForStructure(ChunkPos at, Predicate<Structure> which) {\n\t\t\tint cx = at.x(), cz = at.z();"
+			],
+			[
+				"getStartForStructure(Structure s, StructureAccess in)",
+				"getStartForStructure(net.minecraft.core.SectionPos at, Structure s, StructureAccess in)"
+			],
+			[
+				"world.registries().lookupOrThrow(Registries.STRUCTURE_SET), world.random()",
+				"world.registries().lookupOrThrow(Registries.STRUCTURE_SET ), world.random().mc"
+			],
+			[
+				"getStructureTemplateManager()",
+				"getStructureManager()"
+			],
+			[
+				"world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED), world.random(), templates",
+				"world.random().mc, templates"
+			]
+		],
+		"Flora.java": [
+			[
+				"import net.minecraft.world.level.levelgen.placement.FeaturePlacer;\n",
+				""
+			],
+			[
+				"tall(h.value())",
+				"tall(h.value().feature())"
+			],
+			[
+				"h -> h.value() instanceof DiskFeature || h.value() instanceof LakeFeature",
+				"h -> h.value().feature() instanceof DiskFeature || h.value().feature() instanceof LakeFeature"
+			],
+			[
+				"boolean tall(Feature f) {\n\t\treturn ",
+				"boolean tall(Feature<?> f) {\n\t\treturn "
+			],
+			[
+				"\t\tvar placer = new FeaturePlacer(level, gen);\n",
+				""
+			],
+			[
+				"placer.placeWithBiomeCheck(data.features().get(index), random, origin);",
+				"data.features().get(index).placeWithBiomeCheck(level, gen, random, origin);"
+			],
+			[
+				"BuiltInRegistries.FEATURE_TYPE.getKey(h.value().codec())",
+				"BuiltInRegistries.FEATURE.getKey(h.value().feature())"
+			],
+			[
+				"new FeaturePlacer(level, gen).placeWithBiomeCheck(steps.get(s).features().get(i), random, new BlockPos(",
+				"steps.get(s).features().get(i).placeWithBiomeCheck(level, gen, random, new BlockPos("
+			]
+		],
+		"Rules.java": [
+			[
+				".fullResources()",
+				""
+			],
+			[
+				"RegistryDataLoader.WORLD_REGISTRIES",
+				"RegistryDataLoader.WORLDGEN_REGISTRIES"
+			],
+			[
+				"RegistryLayer.WORLD",
+				"RegistryLayer.WORLDGEN"
+			],
+			[
+				"DynamicRegistries.getWorldRegistries()",
+				"DynamicRegistries.getDynamicRegistries()"
+			],
+			[
+				"return new Rules(l.getSeed(), l.registryAccess(), l.getChunkSource().getGenerator(), l.getChunkSource().randomState(), l.dimensionType(), l);",
+				"var gen = l.getChunkSource().getGenerator();\n\t\treturn new Rules(l.getSeed(), l.registryAccess(), gen, random(l.registryAccess(), gen, l.getSeed()), l.dimensionType(), l);"
+			],
+			[
+				"\\t\\t\\tvar packs = from\\.get\\(\\);.*?thenCompose\\(f -> f\\);",
+				"\t\t\ttry (var packs = from.get()) {\n\t\t\t\tvar layers = RegistryLayer.createRegistryAccess();\n\t\t\t\tvar tags = TagLoader.loadTagsForExistingRegistries(packs, layers.getLayer(RegistryLayer.STATIC));\n\t\t\t\tvar known = TagLoader.buildUpdatedLookups(layers.getAccessForLoading(RegistryLayer.WORLDGEN), tags);\n\t\t\t\tvar world = RegistryDataLoader.load(packs, known, kinds, Runnable::run).join();\n\t\t\t\t// Data packs may say what a dimension is made of in there.\n\t\t\t\tvar dimensions = RegistryDataLoader.load(packs, Stream.concat(known.stream(), world.listRegistries()).toList(), RegistryDataLoader.DIMENSION_REGISTRIES, Runnable::run).join();\n\t\t\t\treturn layers.replaceFrom(RegistryLayer.WORLDGEN, world, dimensions).compositeAccess();\n\t\t\t}\n\t\t}, Util.backgroundExecutor());",
+				"regex"
+			],
+			[
+				"\\t\\tif \\(r == null \\|\\| !FabricLoader\\.getInstance\\(\\)\\.isModLoaded\\(\"lithostitched\"\\)\\) return r;",
+				"\t\tif (r == null) return null;\n\t\tif (FabricLoader.getInstance().isModLoaded(\"fabric-biome-api-v1\")) try {\n\t\t\tvar all = Class.forName(\"net.fabricmc.fabric.impl.biome.modification.BiomeModificationImpl\");\n\t\t\tall.getMethod(\"finalizeWorldGen\", RegistryAccess.class).invoke(all.getField(\"INSTANCE\").get(null), r);\n\t\t} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {\n\t\t\tSeedHorizon.LOG.warn(\"Cannot apply what the mods change about biomes\", e);\n\t\t}\n\t\tif (!FabricLoader.getInstance().isModLoaded(\"lithostitched\")) return r;",
+				"regex"
+			],
+			[
+				"\t\t\tvar dimensions = WorldPresets.createNormalWorldDimensions(r).bake(r.lookupOrThrow(Registries.LEVEL_STEM)).dimensions();\n\t\t\tClass.forName(\"dev.worldgen.lithostitched.impl.worldgen.modifier.internal.ModifierManager\").getMethod(\"applyModifiers\", RegistryAccess.class, net.minecraft.core.Registry.class).invoke(null, r, dimensions);\n",
+				"\t\t\t// Its own way to do this wants a server, but the changes themselves only the data.\n\t\t\tvar all = Class.forName(\"dev.worldgen.lithostitched.impl.worldgen.modifier.ModifierManager\");\n\t\t\tvar sort = all.getDeclaredMethod(\"sortByPriority\", java.util.Map.class);\n\t\t\tsort.setAccessible(true);\n\t\t\tvar apply = Class.forName(\"dev.worldgen.lithostitched.api.worldgen.modifier.WorldgenModifier\").getMethod(\"apply\", RegistryAccess.class);\n\t\t\tfor (var e : (List<?>) sort.invoke(null, all.getMethod(\"getAllModifiers\", RegistryAccess.class).invoke(null, r))) apply.invoke(((java.util.Map.Entry<?, ?>) e).getValue(), r);\n"
+			],
+			[
+				"\t\tvar type = stem.type().value();\n",
+				"\t\tif (net.minecraft.client.Minecraft.getInstance().level != null) mix(registries, key, seed);\n\t\tblend(registries, stem, key, seed);\n\t\tvar type = stem.type().value();\n"
+			],
+			[
+				"\tRules with(long seed) {",
+				"\t/** TerraBlender puts the biomes of many mods into a world when a server starts. */\n\tstatic void blend(RegistryAccess registries, LevelStem stem, ResourceKey<LevelStem> key, long seed) {\n\t\tif (!FabricLoader.getInstance().isModLoaded(\"terrablender\")) return;\n\t\ttry {\n\t\t\tClass.forName(\"terrablender.util.LevelUtils\").getMethod(\"initializeBiomes\", RegistryAccess.class, net.minecraft.core.Holder.class, ResourceKey.class, ChunkGenerator.class, long.class)\n\t\t\t\t.invoke(null, registries, stem.type(), key, stem.generator(), seed);\n\t\t\t// The order of all plants may stem from before there were these biomes, and then theirs would have none.\n\t\t\tvar gen = stem.generator();\n\t\t\tgen.featuresPerStep = com.google.common.base.Suppliers.memoize(() -> net.minecraft.world.level.biome.FeatureSorter.buildFeaturesPerStep(List.copyOf(gen.getBiomeSource().possibleBiomes()), b -> gen.getBiomeGenerationSettings(b).features(), true));\n\t\t} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {\n\t\t\tSeedHorizon.LOG.warn(\"Cannot add the biomes that TerraBlender brings\", e);\n\t\t}\n\t}\n\n\t/** Whether Biolith has got what it needs from here instead of from a server. */\n\tprivate static boolean mixed;\n\n\t/**\n\t * Biolith does the same, but only knows the biomes and the seed while a server runs. So it gets them from here, and forgets them again before another world.\n\t * Which of several biomes takes which place it rolls once per world and keeps to itself, so there some may be swapped.\n\t */\n\tstatic synchronized void mix(RegistryAccess registries, ResourceKey<LevelStem> key, long seed) {\n\t\tif (!FabricLoader.getInstance().isModLoaded(\"biolith\") || net.minecraft.client.Minecraft.getInstance().getSingleplayerServer() != null) return;\n\t\tString name = key == LevelStem.OVERWORLD ? \"OVERWORLD\" : key == LevelStem.NETHER ? \"NETHER\" : null;\n\t\ttry {\n\t\t\tunmix();\n\t\t\tvar all = Class.forName(\"com.terraformersmc.biolith.impl.biome.BiomeCoordinator\");\n\t\t\tmixed = true;\n\t\t\tfield(all, \"registryManager\").set(null, registries);\n\t\t\t// The outer End wants a real world there.\n\t\t\tif (name == null) return;\n\t\t\tvar place = all.getField(name).get(null);\n\t\t\tvar kind = place.getClass().getSuperclass();\n\t\t\tvar state = Class.forName(\"com.terraformersmc.biolith.impl.config.BiolithState\");\n\t\t\tfield(kind, \"state\").set(place, state.getConstructor(ServerLevel.class).newInstance((Object) null));\n\t\t\tfield(kind, \"replacementNoise\").set(place, Class.forName(\"com.terraformersmc.biolith.impl.noise.OpenSimplexNoise2\").getConstructor(long.class).newInstance(seed));\n\t\t\tfield(kind, \"seedRandom\").set(place, new java.util.Random(seed));\n\t\t\tfor (String f : new String[]{\"replacementRequests\", \"subBiomeRequests\"}) for (var set : ((java.util.Map<?, ?>) field(kind, f).get(place)).values()) {\n\t\t\t\tvar complete = set.getClass().getDeclaredMethod(\"complete\", net.minecraft.core.HolderGetter.class);\n\t\t\t\tcomplete.setAccessible(true);\n\t\t\t\tcomplete.invoke(set, registries.lookupOrThrow(Registries.BIOME));\n\t\t\t}\n\t\t\tvar seeds = (int[]) field(kind, \"seedlets\").get(place);\n\t\t\tfor (int i = 0; i < 8; i++) seeds[i] = (int) (seed >> i * 8 & 255);\n\t\t} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {\n\t\t\tSeedHorizon.LOG.warn(\"Cannot add the biomes that Biolith brings\", e);\n\t\t}\n\t}\n\n\t/** Leaves Biolith as after a world. */\n\tstatic synchronized void unmix() {\n\t\tif (!mixed) return;\n\t\tmixed = false;\n\t\ttry {\n\t\t\tClass.forName(\"com.terraformersmc.biolith.impl.biome.BiomeCoordinator\").getMethod(\"handleServerStopped\", net.minecraft.server.MinecraftServer.class).invoke(null, (Object) null);\n\t\t} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {\n\t\t\tSeedHorizon.LOG.warn(\"Cannot take the biomes back from Biolith\", e);\n\t\t}\n\t}\n\n\tprivate static java.lang.reflect.Field field(Class<?> in, String name) throws ReflectiveOperationException {\n\t\tvar f = in.getDeclaredField(name);\n\t\tf.setAccessible(true);\n\t\treturn f;\n\t}\n\n\tRules with(long seed) {"
+			],
+			[
+				"return RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, ((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) gen).generatorSettings().value());",
+				"var n = gen instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator b ? b : null;\n\t\treturn RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, n == null ? net.minecraft.world.level.levelgen.NoiseGeneratorSettings.dummy() : n.generatorSettings().value(), n != null);"
+			]
+		],
+		"ServerSeed.java": [
+			[
+				"\tprivate static Long typed;\n",
+				"\tprivate static Long typed;\n\n\t/** From the server itself, so there is nothing to check. It is for the mod alone: never shown, logged or saved, and no guess of the player is confirmed. */\n\tpublic static void given(long s) {\n\t\tgiven = s;\n\t\tif (level != null) result.set(null);\n\t}\n\tprivate static Long given;\n\tpublic static boolean secret() { return given != null; }\n"
+			],
+			[
+				"\t\tif (!extra.isEmpty()) structureSeeds = extra;\n",
+				"\t\tif (given != null) {\n\t\t\tif (level == null || !Rules.prepared() || given.equals(seed)) return false;\n\t\t\tseed = given;\n\t\t\tRules.fits(Rules.choices(level).stream().findFirst().orElse(null));\n\t\t\treturn true;\n\t\t}\n\t\tif (!extra.isEmpty()) structureSeeds = extra;\n"
+			],
+			[
+				"\tstatic void type(long s) {\n",
+				"\tstatic void type(long s) {\n\t\tif (given != null) {\n\t\t\tsay(\"secret\");\n\t\t\treturn;\n\t\t}\n"
+			],
+			[
+				"\t\ttold = null;\n\t\tsuggested.clear();",
+				"\t\ttold = null;\n\t\tgiven = null;\n\t\tsuggested.clear();"
+			],
+			[
+				"world.gen().getBiomeSource().createUncachedResolver(world.random())",
+				"world.random().biomes(world.gen().getBiomeSource())"
+			]
+		],
+		"Surface.java": [
+			[
+				"\\t\\tif \\(n\\.contains\\(\"dappled\"\\)\\)[^\\n]*\\n",
+				"",
+				"regex"
+			]
+		],
+		"Portals.java": [
+			[
+				"\tprivate static Vector3f copy(Vector3fc v) { return new Vector3f(v); }",
+				"\tprivate static Vector3f copy(int c) { return new Vector3f((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f); }"
+			]
+		],
+		"PortalScene.java": [
+			[
+				"\\t\\t@Override public com\\.mojang\\.blaze3d\\.vertex\\.VertexConsumer setUv3[^\\n]*\\n",
+				"",
+				"regex"
+			]
+		],
+		"PortalRenderer.java": [
+			[
+				"main.width, main.height, main.getColorTexture().getFormat(), main.getDepthTexture().getFormat())",
+				"main.width, main.height, true, main.getColorTexture().getFormat())"
+			],
+			[
+				"\t\tsky.render(RenderSystem.getShaderFog(), state);",
+				"\t\t// This version does it one by one in LevelRenderer.\n\t\tvar stack = new com.mojang.blaze3d.vertex.PoseStack();\n\t\tif (state.skybox == net.minecraft.world.level.dimension.DimensionType.Skybox.END) {\n\t\t\tsky.renderEndSky();\n\t\t\tif (state.endFlashIntensity > 1e-5f) sky.renderEndFlash(stack, state.endFlashIntensity, state.endFlashXAngle, state.endFlashYAngle);\n\t\t\treturn;\n\t\t}\n\t\tsky.renderSkyDisc(state.skyColor);\n\t\tsky.renderSunriseAndSunset(stack, state.sunAngle, state.sunriseAndSunsetColor);\n\t\tsky.renderSunMoonAndStars(stack, state.sunAngle, state.moonAngle, state.starAngle, state.moonPhase, state.rainBrightness, state.starBrightness);\n\t\tif (state.shouldRenderDarkDisc) sky.renderDarkDisc();"
+			],
+			[
+				"static boolean packed() { return Config.INSTANCE.portalShaders && !broken && SeedHorizon.shadersActive(); }",
+				"static boolean packed() { return false; }"
+			]
+		],
+		"SeedHorizon.java": [
+			[
+				"l.getChunkSource().getGenerator().getOrigin(l.getChunkSource().randomState()).getWorldPosition()",
+				"l.getChunkSource().randomState().sampler().findSpawnPosition()"
+			],
+			[
+				"\\t\\tLevelRenderEvents\\.AFTER_OPAQUE_TERRAIN\\.register.*?(?=\\t\\tClientTickEvents)",
+				"\t\t// No pass is open at these times in this version, so there is one of our own.\n\t\tLevelRenderEvents.AFTER_OPAQUE_TERRAIN.register(c -> {\n\t\t\ttry (var pass = LodRenderer.open()) {\n\t\t\t\tif (active()) LodRenderer.draw(pass, false);\n\t\t\t\tPortalRenderer.standIn(pass, false);\n\t\t\t\tPortalRenderer.window(pass);\n\t\t\t}\n\t\t});\n\t\tLevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(c -> {\n\t\t\ttry (var pass = LodRenderer.open()) {\n\t\t\t\tif (active()) LodRenderer.draw(pass, true);\n\t\t\t\tPortalRenderer.standIn(pass, true);\n\t\t\t}\n\t\t});\n",
+				"regex"
+			]
+		],
+		"LodRenderer.java": [
+			[
+				"\tpublic static void draw(RenderPass pass, boolean water) {",
+				"\tstatic RenderPass open() {\n\t\tvar main = Minecraft.getInstance().gameRenderer.mainRenderTarget();\n\t\treturn RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> \"SeedHorizon\", main.getColorTextureView(), java.util.Optional.empty(), main.getDepthTextureView(), java.util.OptionalDouble.empty());\n\t}\n\n\tpublic static void draw(RenderPass pass, boolean water) {"
+			]
+		],
+		"LevelRendererMixin.java": [
+			[
+				"\\n\\t@Inject\\(method = \\{\"executeSolid\", \"executeClassicTransparency\"\\}, at = @At\\(\"HEAD\"\\)\\).*?\\n}",
+				"}",
+				"regex"
+			]
+		],
+		"IrisCompat.java": [
+			[
+				"IrisVertexFormats.extend(LodRenderer.SCENE, DefaultVertexFormat.BLOCK)",
+				"IrisVertexFormats.TERRAIN"
+			]
+		],
+		"IrisPipelineMixin.java": [
+			[
+				"import net.irisshaders.iris.backend.RenderBackend;\n",
+				""
+			],
+			[
+				"\\n\\t@WrapOperation\\(method = \"<init>\", at = @At\\(value = \"INVOKE\", target = \"Lnet/irisshaders/iris/backend.*?\\n}",
+				"}",
+				"regex"
+			],
+			[
+				"Set<ExtendedShader> loadedShaders",
+				"Set<com.mojang.blaze3d.opengl.GlProgram> loadedShaders"
+			],
+			[
+				"Consumer<ExtendedShader> made",
+				"Consumer<com.mojang.blaze3d.opengl.GlProgram> made"
+			],
+			[
+				"\t\t\tloadedShaders.add(shader);\n\t\t\treturn shader;",
+				"\t\t\tloadedShaders.add(shader);\n\t\t\treturn (ExtendedShader) shader;"
+			]
+		],
+		"LoadingTest.java": [
+			[
+				"\\t\\t\\t\\t\\tvar buf = net\\.minecraft.*?(?=\\t\\t\\t\\t\\tr\\[way\\] =)",
+				"",
+				"regex"
+			],
+			[
+				"r[way] = new float[v.size()];",
+				"r[way] = new float[1];"
+			],
+			[
+				"r[way][k] = buf.get(k);",
+				"r[way][k] = 0;"
+			]
+		],
+		"LodTest.java": [
+			[
+				"\\t\\t\\t\\trandom\\.getSampler\\([^\\n]*\\n",
+				"",
+				"regex"
+			]
+		],
+		"ChunkGeneratorMixin.java": [
+			[
+				"import net\\.minecraft\\.world\\.level\\.levelgen\\.RandomState;\\n",
+				"",
+				"regex"
+			],
+			[
+				"\\bRandomState random\\b",
+				"net.minecraft.world.level.levelgen.RandomState random",
+				"regex"
+			]
+		],
+		"LandBench.java": [
+			[
+				".openResources(",
+				".openFull("
+			],
+			[
+				"if (pack != null) new File",
+				"if (pack != null) packs.add(new File"
+			],
+			[
+				"List.of())).forEach(packs::add);",
+				"List.of())));"
+			],
+			[
+				".fullResources()",
+				""
+			],
+			[
+				"RegistryDataLoader.WORLD_REGISTRIES",
+				"RegistryDataLoader.WORLDGEN_REGISTRIES"
+			],
+			[
+				"getBaseColumn(x, z, height, random)",
+				"getBaseColumn(x, z, height, random.mc)"
+			],
+			[
+				"import net.minecraft.world.level.levelgen.RandomState;",
+				"import dev.seedhorizon.df.RandomState;"
+			]
+		]
+	},
+	"common": [
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?GpuFormat\\b",
+			"com.mojang.blaze3d.GpuFormat"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?IndexType\\b",
+			"com.mojang.blaze3d.IndexType"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?PrimitiveTopology\\b",
+			"com.mojang.blaze3d.PrimitiveTopology"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?GpuBufferSlice\\b",
+			"com.mojang.blaze3d.buffers.GpuBufferSlice"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?GpuBuffer\\b",
+			"com.mojang.blaze3d.buffers.GpuBuffer"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?RenderPass\\b",
+			"com.mojang.blaze3d.systems.RenderPass"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?BindGroupLayout\\b",
+			"com.mojang.blaze3d.pipeline.BindGroupLayout"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?BlendFunction\\b",
+			"com.mojang.blaze3d.pipeline.BlendFunction"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?ColorTargetState\\b",
+			"com.mojang.blaze3d.pipeline.ColorTargetState"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?DepthStencilState\\b",
+			"com.mojang.blaze3d.pipeline.DepthStencilState"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?RenderPipeline\\b",
+			"com.mojang.blaze3d.pipeline.RenderPipeline"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?CompareOp\\b",
+			"com.mojang.blaze3d.platform.CompareOp"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?UniformType\\b",
+			"com.mojang.blaze3d.shaders.UniformType"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?FilterMode\\b",
+			"com.mojang.blaze3d.textures.FilterMode"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?GpuTextureView\\b",
+			"com.mojang.blaze3d.textures.GpuTextureView"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?GpuTexture\\b",
+			"com.mojang.blaze3d.textures.GpuTexture"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.(?:\\w+\\.)?VertexFormat\\b",
+			"com.mojang.blaze3d.vertex.VertexFormat"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.backend\\.vulkan\\.",
+			"com.mojang.blaze3d.vulkan."
+		],
+		[
+			"com/mojang/renderpearl/backend/vulkan/",
+			"com/mojang/blaze3d/vulkan/"
+		],
+		[
+			"\\bDynamicGpuData\\b",
+			"DynamicUniforms"
+		],
+		[
+			"net\\.minecraft\\.world\\.level\\.levelgen\\.densityfunction\\.(DensityVolume|DensitySampler|ScopedDensityBuffer)",
+			"dev.seedhorizon.df.$1"
+		],
+		[
+			"net\\.minecraft\\.world\\.level\\.levelgen\\.densityfunction\\.DensityFunction\\b",
+			"net.minecraft.world.level.levelgen.DensityFunction"
+		],
+		[
+			"import net\\.minecraft\\.world\\.level\\.levelgen\\.densityfunction\\..*\\n",
+			""
+		],
+		[
+			"import net\\.minecraft\\.world\\.level\\.levelgen\\.RandomState;",
+			"import dev.seedhorizon.df.RandomState;"
+		],
+		[
+			"pass\\.setPipeline\\(RenderSystem\\.getCompiledPipeline\\(([^()]*(?:\\?[^()]*)?)\\)\\)",
+			"pass.setPipeline($1)"
+		],
+		[
+			"pass\\.setUniform\\((NAMES\\[i\\]|\"Sampler\\d\"|\"InSampler\")",
+			"pass.bindTexture($1"
+		],
+		[
+			"indices\\.requestIndexCount\\((\\w+ \\* 6)\\);\\n\\s*indices\\.resizeToRequestedIndexCount\\(\\);",
+			"indices.getBuffer($1);"
+		],
+		[
+			"indices\\.getBuffer\\(\\)",
+			"indices.getBuffer(0)"
+		],
+		[
+			"RenderSystem\\.getCompiledPipelineNullable\\(",
+			"RenderSystem.getDevice().precompilePipeline("
+		],
+		[
+			", Blocks\\.ORANGE_POPLAR_LEAVES\\b",
+			""
+		],
+		[
+			" \\|\\| leaves == Blocks\\.\\w+_POPLAR_LEAVES",
+			""
+		],
+		[
+			"withUniform\\((\\w+), UniformType\\.COMBINED_IMAGE_SAMPLER\\)",
+			"withSampler($1)"
+		],
+		[
+			"com\\.mojang\\.renderpearl\\.api\\.commands\\.GpuQueryPool",
+			"com.mojang.blaze3d.systems.GpuQueryPool"
+		],
+		[
+			"(new OptionsScreen\\(new TitleScreen\\(\\), [^()]*\\(\\)\\.options)\\)",
+			"$1, false)"
+		],
+		[
+			"ChunkStatus\\.TERRAIN\\b",
+			"ChunkStatus.CARVERS"
+		],
+		[
+			"\\n[^\\n]*dev\\.seedhorizon\\.Noises\\.off[^\\n]*",
+			""
+		],
+		[
+			"\\n[^\\n]*\\b(?:t|terrain)\\.why\\([^\\n]*",
+			""
+		]
+	]
+}

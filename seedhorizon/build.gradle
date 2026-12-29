@@ -1,0 +1,286 @@
+plugins {
+	id "net.fabricmc.fabric-loom" version "1.20.2"
+}
+
+// ./gradlew build -Pmc=26.3 builds for that version instead of the newest.
+// Sodium 0.9.4 for 26.3 draws no chunks at all with Vulkan, with or without this mod.
+def targets = [
+	"26.4.1": [api: "0.170.0+26.4.1", sodium: "mc26.4-0.9.4-fabric", iris: "1.12.5+26.4.1-fabric", range: "~26.4", minApi: "0.170.0"],
+	"26.2": [api: "0.161.0+26.2", sodium: "mc26.2-0.9.2-fabric", iris: "1.11.4+26.2-fabric", range: "~26.2", minApi: "0.161.0"],
+	"26.3": [api: "0.165.0+26.3", sodium: "mc26.3-0.9.3-fabric", iris: "1.12.3+26.3-fabric", range: "~26.3", minApi: "0.165.0"],
+]
+// The Fabric API is the oldest one supported, so that nothing newer gets used by accident.
+def mc = project.findProperty("mc") ?: "26.4.1"
+def target = targets[mc]
+if (project.hasProperty("api")) target.api = project.property("api")
+if (project.hasProperty("sodium")) target.sodium = project.property("sodium")
+// Each version keeps its own classes, so that switching never mixes them.
+if (mc != "26.4.1") layout.buildDirectory = file("build-$mc")
+
+version = "${project.mod_version}+mc$mc"
+group = "dev.seedhorizon"
+// -Pfarshaders makes the second edition, which draws with what packs have for Distant Horizons.
+def far = project.hasProperty("farshaders")
+// -Pgubby is a joke for 26.3 only: the sun is a rabbit.
+def gubby = project.hasProperty("gubby")
+if (gubby && mc != "26.3") throw new GradleException("-Pgubby is for -Pmc=26.3 only")
+base { archivesName = gubby ? "BigAhhhChunks-Gubby" : far ? "BigAhhhChunks-DHShaders" : "BigAhhhChunks" }
+
+repositories {
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:$mc"
+	implementation "net.fabricmc:fabric-loader:0.20.1"
+	implementation "net.fabricmc.fabric-api:fabric-api:${target.api}"
+	// Optional at runtime; only the *Compat classes touch them.
+	compileOnly "maven.modrinth:sodium:${target.sodium}"
+	compileOnly "maven.modrinth:iris:${target.iris}"
+
+	// ./gradlew runClientGameTest -Pshaders runs the game with Sodium and Iris.
+	if (project.hasProperty("shaders")) {
+		runtimeOnly "maven.modrinth:sodium:${target.sodium}"
+		if (!project.hasProperty("noIris")) runtimeOnly "maven.modrinth:iris:${target.iris}"
+	}
+}
+
+// The sources are written for the newest version. For others, versions/<mc>.json lists what has to read differently, going out from another version if it says so.
+// A third entry makes a pair a regular expression. versions/<mc>/java has files that are written anew.
+def differences = file("versions/${mc}.json")
+if (differences.exists()) {
+	def steps = [new groovy.json.JsonSlurper().parse(differences)]
+	while (steps[0].after) steps.add(0, new groovy.json.JsonSlurper().parse(file("versions/${steps[0].after}.json")))
+	def adapted = layout.buildDirectory.dir("adapted").get().asFile
+	def tweaker = new File(adapted, "seedhorizon.classtweaker")
+	tweaker.parentFile.mkdirs()
+	def lines = file("src/main/resources/seedhorizon.classtweaker").readLines()
+	steps.each { diff ->
+		diff.classtweakerWithout?.each { gone -> lines = lines.findAll { !it.contains(gone) } }
+		lines += diff.classtweaker
+	}
+	def text = lines.join("\n") + "\n"
+	if (!tweaker.exists() || tweaker.text != text) tweaker.text = text
+	loom { accessWidenerPath = tweaker }
+	def anew = file("versions/$mc/java")
+	def adapt = tasks.register("adaptSources") {
+		inputs.dir "src"
+		inputs.files fileTree("versions")
+		outputs.dir new File(adapted, "src")
+		doLast {
+			def out = new File(adapted, "src")
+			delete out
+			def missing = []
+			["main", "gametest"].each { set ->
+				def root = file("src/$set/java")
+				root.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+					def path = root.toPath().relativize(f.toPath()).toString().replace("\\", "/")
+					if (steps.any { path.substring(path.lastIndexOf("/") + 1) in it.leaveOut } || new File(anew, path).exists()) return
+					def t = f.getText("UTF-8").replace("\r\n", "\n")
+					steps.each { diff ->
+						diff.replace[f.name]?.each { pair ->
+							def next = pair.size() > 2 ? t.replaceAll("(?s)" + pair[0], pair[1]) : t.replace(pair[0], pair[1])
+							if (next == t) missing << "$f.name: ${pair[0]}"
+							t = next
+						}
+						diff.common?.each { pair -> t = t.replaceAll(pair[0], pair[1]) }
+					}
+					def to = new File(out, "$set/" + path)
+					to.parentFile.mkdirs()
+					to.setText(t, "UTF-8")
+				}
+			}
+			if (anew.exists()) copy { from anew; into new File(out, "main") }
+			if (file("versions/$mc/gametest").exists()) copy { from "versions/$mc/gametest"; into new File(out, "gametest") }
+			if (missing) throw new GradleException("versions/${mc}.json no longer fits the sources:\n" + missing.join("\n"))
+		}
+	}
+	gradle.projectsEvaluated {
+		sourceSets.main.java.srcDirs = [new File(adapted, "src/main")] + (gubby ? [file("src/gubby/java")] : [])
+		sourceSets.gametest.java.srcDirs = [new File(adapted, "src/gametest")]
+	}
+	tasks.withType(JavaCompile).configureEach { dependsOn adapt }
+	sourceSets.main.resources.exclude "seedhorizon.classtweaker"
+	processResources { from tweaker }
+} else loom { accessWidenerPath = file("src/main/resources/seedhorizon.classtweaker") }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+
+processResources {
+	inputs.property "version", project.version
+	inputs.property "far", far
+	if (far) from "src/far/resources"
+	inputs.property "gubby", gubby
+	// Files of another edition would stay behind otherwise.
+	doFirst { delete destinationDir }
+	if (gubby) from "src/gubby/resources"
+	inputs.property "minecraft", target.range
+	inputs.property "fabricApi", target.minApi
+	// What a version does without.
+	def without = differences.exists() ? (new groovy.json.JsonSlurper().parse(differences).leaveOut ?: []).collect { it - ".java" } : []
+	inputs.property "without", without
+	if (without) filesMatching("*mixins.json") { filter { line -> without.inject(line) { l, n -> l.replaceAll(/"$n",?\s*/, "") } } }
+	// The game turns the one name into the other for Vulkan, so its own shaders use that of OpenGL. And its DynamicTransforms are in another order.
+	if (mc == "26.2") { inputs.property "vertex", "ID, order"; filesMatching("assets/seedhorizon/shaders/**") { filter { it.trim() == "mat4 TextureMat;" ? null : it.replace("gl_VertexIndex", "gl_VertexID").replace("vec3 ModelOffset;", "vec3 ModelOffset; mat4 TextureMat;") } } }
+	if (mc == "26.2") { inputs.property "more", "IrisLayoutMixin"; filesMatching("seedhorizon.mixins.json") { filter { it.replace('"IrisPipelineMixin"', '"IrisPipelineMixin", "IrisLayoutMixin"') } } }
+	filesMatching("fabric.mod.json") { expand "extra": gubby ? ', "gubby.mixins.json"' : "", "about": gubby ? ' Sun and mobs: gubby by amogusstrikesback2 on Sketchfab, CC BY 4.0, converted.' : "", "name": gubby ? "BigAhhhChunks (Gubby)" : far ? "BigAhhhChunks (DH shaders)" : "BigAhhhChunks", "version": project.version, "minecraft": target.range, "fabricApi": target.minApi }
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "seedhorizon-test"
+		enableGameTests = false
+		enableClientGameTests = true
+	}
+}
+
+dependencies {
+	gametestCompileOnly "maven.modrinth:iris:${target.iris}"
+	gametestCompileOnly "maven.modrinth:sodium:${target.sodium}"
+	// -PterrainMods="Terralith;lithostitched" adds those out of build/terrain-mods to the test game.
+	if (project.hasProperty("terrainMods")) for (n in project.property("terrainMods").split(";")) runtimeOnly fileTree("build/terrain-mods/$mc") { include "*${n}*.jar" }
+}
+
+// -Plodtest.only=overworld,end and -Plodtest.wait=200 shorten a test run.
+tasks.matching { it.name == "runClientGameTest" }.configureEach {
+	doFirst {
+		// Muted, and on OpenGL to prove that the mod switches to Vulkan by itself.
+		def dir = file("build/run/clientGameTest")
+		dir.mkdirs()
+		new File(dir, "options.txt").text = "soundCategory_master:0.0\nmaxFps:260\nenableVsync:false\ninactivityFpsLimit:\"minimized\"\npreferredGraphicsBackend:\"${project.hasProperty("bare") ? "vulkan" : "opengl"}\"\n"
+		// -Pconf='{"forceVulkan":false}' starts with these settings of the mod.
+		new File(dir, "config").mkdirs()
+		if (project.hasProperty("conf")) new File(dir, "config/seedhorizon.json").text = project.property("conf")
+		// -PpackDir=folder -Plodtest.packs="A.zip;B.zip" copies those packs into the test game.
+		if (project.hasProperty("packDir")) copy {
+			from project.property("packDir")
+			include project.property("lodtest.packs").split(";") as List
+			into new File(dir, "shaderpacks")
+		}
+	}
+	// -Pbare leaves the mod out, to see whether a problem comes from somewhere else.
+	// The path of the project is too long for Windows to load libraries from.
+	jvmArgs("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + new File(System.getProperty("java.io.tmpdir"), "shlwjgl-" + mc).absolutePath)
+	if (project.hasProperty("lodtest.cache")) jvmArgs("-Dlodtest.cache=" + file(project.property("lodtest.cache")).absolutePath)
+	if (project.findProperty("lodtest.only") == "leak") jvmArgs("-Dorg.lwjgl.util.DebugAllocator=true")
+	if (project.hasProperty("bare")) jvmArgs("-Dfabric.debug.disableModIds=seedhorizon", "-Dlodtest.vulkan=true")
+	// Errors of the loader go to the log instead of a window on the first screen.
+	jvmArgs("-Xmx3G", "-Dfabric.noGui=true")
+	// -Pwrite only writes down how to start it, for a run without Gradle in memory.
+	if (project.hasProperty("write")) doFirst { t ->
+		def q = { "\"" + it.toString().replace("\\", "/").replace("\"", "\\\"") + "\"" }
+		file("build/run-${mc}.args").text = (t.allJvmArgs + ["-cp", t.classpath.asPath, t.mainClass.get()] + t.args).collect(q).join("\n")
+		throw new StopExecutionException()
+	}
+	// Correctness tests need not take the whole computer.
+	if (project.hasProperty("lodtest.cores")) jvmArgs("-XX:ActiveProcessorCount=" + project.property("lodtest.cores"))
+	if (project.hasProperty("flags")) jvmArgs(project.property("flags").split(" ") as List)
+	if (project.hasProperty("safepoints")) jvmArgs("-Xlog:safepoint*,gc:file=${file("${layout.buildDirectory.get().asFile}/safepoints.txt").absolutePath.replace("\\", "/").replaceFirst("^[A-Z]:", "")}:uptime")
+	if (project.hasProperty("jfr")) jvmArgs("-XX:StartFlightRecording=settings=profile,filename=${file("${layout.buildDirectory.get().asFile}/run.jfr").absolutePath.replace("\\", "/")}")
+	["lodtest.only", "lodtest.near", "lodtest.wide", "seedhorizon.nopull", "lodtest.fly", "lodtest.curve", "lodtest.holes", "lodtest.shots", "lodtest.big", "lodtest.part", "lodtest.wait", "lodtest.packs", "lodtest.spots", "lodtest.dump", "lodtest.seed", "lodtest.time", "lodtest.stay", "lodtest.vanillatrees", "lodtest.nocaves", "lodtest.memory", "lodtest.cap", "lodtest.sharp", "lodtest.threads", "lodtest.full", "lodtest.mine", "lodtest.sharpness", "lodtest.refine", "lodtest.series", "lodtest.starts", "lodtest.card", "lodtest.nohouses", "lodtest.preset", "lodtest.bareland", "lodtest.growonly", "lodtest.noplants", "lodtest.fullleaves", "lodtest.look", "lodtest.wheel", "lodtest.noblocks"].each { k -> if (project.hasProperty(k)) jvmArgs("-D$k=${project.property(k)}") }
+}
+
+// SeedCrackerX (MIT) finds the seed on servers and is packed into the mod, without its internet access. The original supports 26.3; newer versions get a port.
+def cracker = file("libs/seedcrackerX-2.16.2.jar")
+configurations { crackerLibs { transitive = false } }
+def newer = !(mc in ["26.3", "26.2"]), older = mc == "26.2", moved = newer || older
+sourceSets { port { java.srcDirs = ["src/cracker/java"] + (newer ? ["src/port26_4/java"] : older ? ["src/port26_2/java"] : []); compileClasspath += sourceSets.main.compileClasspath + files(cracker) + zipTree(cracker).matching { include "META-INF/jars/mc_*.jar", "META-INF/jars/latticg*.jar" } } }
+if (moved) dependencies { crackerLibs "maven.modrinth:cloth-config:${older ? "26.2.171" : "26.4.173"}+fabric" }
+def ported = tasks.register("crackerPort", Zip) {
+	archiveFileName = "seedcrackerx.jar"
+	destinationDirectory = layout.buildDirectory.dir("cracker")
+	from(sourceSets.port.output)
+	from(zipTree(cracker)) {
+		exclude "kaptainwutax/seedcrackerX/util/Database*.class", "kaptainwutax/seedcrackerX/finder/BlockUpdateQueue*.class", "META-INF/*.SF", "META-INF/*.RSA"
+		if (moved) exclude "kaptainwutax/seedcrackerX/render/NoDepthLayer.class", "META-INF/jars/cloth*", "META-INF/jars/fabric-*"
+		if (newer) exclude "kaptainwutax/seedcrackerX/finder/FinderQueue.class", "kaptainwutax/seedcrackerX/mixin/Client*.class"
+		filesMatching("fabric.mod.json") { filter { line ->
+			def j = new groovy.json.JsonSlurper().parseText(line)
+			j.version = "2.16.2+port.$mc"
+			j.description += " Adapted for BigAhhhChunks, without the online seed list and without sending anything to servers."
+			if (moved) {
+				j.depends.minecraft = target.range
+				j.jars = j.jars.findAll { !(it.file =~ "/(cloth|fabric)-") } + [[file: "META-INF/jars/cloth-config.jar"]]
+			}
+			groovy.json.JsonOutput.toJson(j)
+		} }
+		filesMatching("assets/seedcrackerx/lang/en_us.json") { filter { it.replace("Send 10+ player server seeds to the database", "Send seeds to the database (removed, does nothing)") } }
+		filesMatching("assets/seedcrackerx/lang/*.json") { filter { it.replaceAll(/("settings\.antiXrayMode": ")[^"]*"/, '$1Anti Xray Mode (removed, does nothing)"') } }
+		if (newer) filesMatching("seedcracker.mixins.json") { filter { it.replace('"LocalPlayerMixin"', '"LocalPlayerMixin", "LevelMixin"') } }
+	}
+	// A few names of the game are others there. They stand as texts in the class files.
+	if (older) {
+		def renamed = layout.buildDirectory.dir("cracker-renamed").get().asFile
+		def names = ["finder/structure/JunglePyramidFinder": ["net/minecraft/world/level/block/RedstoneWireBlock": "net/minecraft/world/level/block/RedStoneWireBlock"], "util/BiomeFixer": [createWorldLookup: "createLookup"],
+			"mixin/ClientPacketListenerMixin": [x: "getX", z: "getZ"], "command/DatabaseCommand": ["com/mojang/blaze3d/Blaze3D": "kaptainwutax/seedcrackerX/util/Browser"]]
+		names.keySet().each { n -> exclude { it.path == "kaptainwutax/seedcrackerX/${n}.class" && !it.file.path.startsWith(renamed.path) } }
+		inputs.property "names", names.toString()
+		doFirst {
+			def z = new java.util.zip.ZipFile(cracker)
+			names.each { n, changes ->
+				def path = "kaptainwutax/seedcrackerX/${n}.class"
+				def bytes = new ByteArrayOutputStream(), from = new DataInputStream(z.getInputStream(z.getEntry(path))), to = new DataOutputStream(bytes)
+				to.writeLong(from.readLong())
+				int count = from.readUnsignedShort()
+				to.writeShort(count)
+				for (int k = 1; k < count; k++) {
+					int tag = from.readUnsignedByte()
+					to.writeByte(tag)
+					if (tag == 1) {
+						def text = from.readUTF()
+						changes.each { a, b -> text = text == a ? b : text.replace("L" + a + ";", "L" + b + ";") }
+						to.writeUTF(text)
+					} else {
+						to.write(from.readNBytes(tag in [7, 8, 16, 19, 20] ? 2 : tag == 15 ? 3 : tag in [5, 6] ? 8 : 4))
+						if (tag in [5, 6]) k++
+					}
+				}
+				from.transferTo(to)
+				def file = new File(renamed, path)
+				file.parentFile.mkdirs()
+				file.bytes = bytes.toByteArray()
+			}
+			z.close()
+		}
+		from(renamed)
+	}
+	from(configurations.crackerLibs) { into "META-INF/jars"; rename { "cloth-config.jar" } }
+}
+ext.crackerJar = ported
+dependencies {
+	compileOnly files(cracker)
+	runtimeOnly files(crackerJar)
+}
+jar { from(crackerJar) { into "META-INF/jars"; rename { "seedcrackerx.jar" } } }
+
+// Runs the finished files the way a player's launcher does.
+if (older) processGametestResources { inputs.property "window", "checked"; filesMatching("seedhorizon-test.mixins.json") { filter { it.replace('"WindowMixin"', '"WindowMixin", "ShowMixin"') } } }
+def testJar = tasks.register("gametestJar", Jar) { from sourceSets.gametest.output; archiveClassifier = "gametest" }
+tasks.register("runFinished", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	outputs.upToDateWhen { false }
+	mods.from(testJar)
+	// -PextraMods=FOLDER adds a copy of somebody's mods
+	if (project.hasProperty("extraMods")) mods.from(fileTree(project.property("extraMods")) { include "*.jar" })
+	runDir = layout.buildDirectory.dir(project.findProperty("finishedDir") ?: "finished")
+	// -PotherJava: the kind most launchers bring along. Its folder has to be in org.gradle.java.installations.paths.
+	if (project.hasProperty("otherJava")) javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25); vendor = JvmVendorSpec.AZUL }
+	jvmArgs.add("-Xmx3G")
+	if (project.hasProperty("zgc")) jvmArgs.add("-XX:+UseZGC")
+	// A folder of its own: the one everybody uses may belong to the game the player is in.
+	jvmArgs.add("-Dorg.lwjgl.system.SharedLibraryExtractPath=" + new File(System.getProperty("java.io.tmpdir"), "shlwjgl-" + mc).absolutePath)
+	if (project.hasProperty("lodtest.cores")) jvmArgs.add("-XX:ActiveProcessorCount=" + project.property("lodtest.cores"))
+	jvmArgs.addAll("-Dfabric.noGui=true", "-Dfabric.client.gametest", "-Dlodtest.only=${project.findProperty("lodtest.only") ?: "server"}", "-Dlodtest.wait=${project.findProperty("lodtest.wait") ?: "biomes"}", "-Dlodtest.packs=${project.findProperty("lodtest.packs") ?: ""}", "-Dfabric.client.gametest.disableNetworkSynchronizer=true")
+	["lodtest.sharpness", "lodtest.cap", "lodtest.full", "lodtest.mine", "lodtest.part", "lodtest.spots", "lodtest.threads", "lodtest.sharp"].each { k -> if (project.hasProperty(k)) jvmArgs.add("-D$k=${project.property(k)}") }
+	if (project.hasProperty("jfr")) jvmArgs.add("-XX:StartFlightRecording=settings=profile,filename=${file("${layout.buildDirectory.get().asFile}/run.jfr").absolutePath.replace("\\", "/")}")
+	jvmArgs.add("-XX:ErrorFile=${layout.buildDirectory.get().asFile}/hs_%p.log")
+	if (project.hasProperty("jvm")) jvmArgs.addAll(project.property("jvm").split(";") as List)
+	if (project.hasProperty("bare")) jvmArgs.add("-Dfabric.debug.disableModIds=${project.property("bare") ?: "seedhorizon"}")
+}
+dependencies {
+	if (!project.hasProperty("extraMods")) productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${target.api}"
+	productionRuntimeMods fabricApi.module("fabric-client-gametest-api-v1", project.findProperty("testApi") ?: target.api)
+}

@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "id": "seedhorizon_probe", "version": "1", "environment": "client", "entrypoints": { "preLaunch": ["dev.seedhorizon.probe.LandBench"], "client": ["dev.seedhorizon.probe.Probe"] }, "mixins": ["seedhorizon_probe.mixins.json"] }

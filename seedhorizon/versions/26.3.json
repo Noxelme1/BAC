@@ -1,0 +1,360 @@
+{
+	"replace": {
+		"SeedTerrain.java": [
+			[
+				"new Skin(random.materialSystem(), random,",
+				"new Skin(new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level), random.surfaceSystem(), random,"
+			],
+			[
+				"VerticalAnchor.Context.from(gen, level)",
+				"new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level)"
+			],
+			[
+				"NoiseBiomeResolver",
+				"BiomeResolver"
+			],
+			[
+				"new Skin(materials, random,",
+				"new Skin(new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level), materials, random,"
+			],
+			[
+				"Skin.system(random, sea)",
+				"Skin.system(random, filler, sea)"
+			],
+			[
+				"\tprivate static DensityFunction coarse(DensityFunction f) { return f; }",
+				"\t/** This version fills in every block between two samples, which takes gigabytes from afar. The samples lie on its grid anyway, so leave that out. */\n\tprivate static DensityFunction coarse(DensityFunction f) {\n\t\treturn f instanceof net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction i ? coarse(i.input()) : f.rewriteChildren(SeedTerrain::coarse);\n\t}"
+			]
+		],
+		"Veil.java": [
+			[
+				"com.mojang.blaze3d.pipeline.RenderPipeline;",
+				"com.mojang.renderpearl.api.pipeline.RenderPipeline;"
+			],
+			[
+				"import com.mojang.renderpearl.api.pipeline.RenderPassLayout;\n",
+				""
+			],
+			[
+				"\tprivate static final RenderPassLayout LAYOUT = RenderPassLayout.simple(\"SeedHorizon depth\", FORMAT);\n\tprivate static final RenderPassLayout ANSWERS = RenderPassLayout.simple(\"SeedHorizon hidden\", ANSWER);\n",
+				""
+			],
+			[
+				"Optional.empty(), ColorTargetState.WRITE_ALL));\n",
+				"Optional.empty(), FORMAT, ColorTargetState.WRITE_ALL));\n"
+			],
+			[
+				"Optional.empty(), ColorTargetState.WRITE_ALL))\n",
+				"Optional.empty(), ANSWER, ColorTargetState.WRITE_ALL))\n"
+			],
+			[
+				"\"SeedHorizon depth\", LAYOUT, smallView",
+				"\"SeedHorizon depth\", smallView"
+			],
+			[
+				"\"SeedHorizon hidden\", ANSWERS, foundView",
+				"\"SeedHorizon hidden\", foundView"
+			],
+			[
+				", pass.activeSubpass()",
+				""
+			],
+			[
+				"s.buffer, 0, 0);",
+				"s.buffer, 0, () -> {}, 0);"
+			]
+		],
+		"DepthMixin.java": [
+			[
+				"import net.minecraft.client.renderer.RenderPassLayouts;\n",
+				""
+			],
+			[
+				"RenderPassLayouts.COLOR_DEPTH, main",
+				"main"
+			],
+			[
+				"\t\t\tpass.setUniform(\"WaterMaskSampler\", targets.waterMask.get().getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));\n",
+				""
+			],
+			[
+				"Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender$ImprovedFogTextures;",
+				"Lnet/minecraft/client/renderer/chunk/ChunkSectionsToRender;"
+			],
+			[
+				"commands/RenderPass;Z)V",
+				"commands/RenderPass;)V"
+			]
+		],
+		"Mesher.java": [
+			[
+				"com.mojang.blaze3d.vertex.VertexFormat;",
+				"com.mojang.renderpearl.api.vertex.VertexFormat;"
+			]
+		],
+		"LodRenderer.java": [
+			[
+				"com.mojang.blaze3d.vertex.VertexFormat;",
+				"com.mojang.renderpearl.api.vertex.VertexFormat;"
+			],
+			[
+				"com.mojang.blaze3d.pipeline.RenderPipeline;",
+				"com.mojang.renderpearl.api.pipeline.RenderPipeline;"
+			],
+			[
+				"renderer.pipeline.RenderPipelines",
+				"renderer.RenderPipelines"
+			],
+			[
+				", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH.subpass(0)",
+				""
+			],
+			[
+				", pass.activeSubpass()",
+				""
+			],
+			[
+				".textureView(),",
+				".getTextureView(),"
+			]
+		],
+		"Buildings.java": [
+			[
+				"\t\t\treturn s.generate(kind,",
+				"\t\t\tvar start = s.generate(kind,"
+			],
+			[
+				"world.seed(), chunk, world, s.biomes()::contains);",
+				"world.seed(), chunk, 0, world, s.biomes()::contains);\n\t\t\treturn start.isValid() ? start : null;"
+			]
+		],
+		"Flora.java": [
+			[
+				"@Override public Holder<Biome> getBiome(int x, int y, int z) { return near.getBiome(x, y, z); }",
+				"@Override public BiomeManager getBiomeManager() { return near; }"
+			],
+			[
+				"getUncachedBiome(int x, int y, int z) { return near.getBiome(x, y, z); }",
+				"getUncachedNoiseBiome(int x, int y, int z) { return biomeAt(x << 2, z << 2); }"
+			]
+		],
+		"Skin.java": [
+			[
+				"this(system,",
+				"this(world, system,"
+			],
+			[
+				"system(RandomState random, int sea)",
+				"system(RandomState random, BlockState filler, int sea)"
+			],
+			[
+				"new MaterialSystem(random, sea,",
+				"new MaterialSystem(random, filler, sea,"
+			],
+			[
+				"Skin(MaterialSystem system,",
+				"Skin(net.minecraft.world.level.levelgen.WorldGenerationContext world, MaterialSystem system,"
+			],
+			[
+				"(a, b, c) -> biome, Set.of(biome))",
+				"p -> biome, world, Set.of(biome))"
+			],
+			[
+				"this.system = system;",
+				"this.system = system;\n\t\tthis.world = world;"
+			],
+			[
+				"private final MaterialSystem system;",
+				"private final MaterialSystem system;\n\tprivate final net.minecraft.world.level.levelgen.WorldGenerationContext world;"
+			]
+		],
+		"SameTest.java": [
+			[
+				"getUncachedBiome(ax, 68, az)",
+				"getUncachedNoiseBiome(ax >> 2, 17, az >> 2)"
+			]
+		],
+		"LodTest.java": [
+			[
+				".textureView().",
+				".getTextureView()."
+			]
+		],
+		"WindowMixin.java": [
+			[
+				"\t@Inject(method = \"show\", at = @At(\"HEAD\"))\n\tprivate void seedhorizon$secondMonitor(CallbackInfo ci) {\n",
+				"\t@Inject(method = \"createWindow\", at = @At(\"HEAD\"))\n\tprivate void seedhorizon$quiet(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Long> ci) {\n"
+			],
+			[
+				"\t\tSDLVideo.SDL_SetWindowSize(handle,",
+				"\t}\n\n\t/** The window is visible from the start here, so move it right away. */\n\t@Inject(method = \"createWindow\", at = @At(\"RETURN\"))\n\tprivate void seedhorizon$secondMonitor(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Long> ci) {\n\t\tlong handle = ci.getReturnValueJ();\n\t\tSDLVideo.SDL_SetWindowSize(handle,"
+			],
+			[
+				"SDLVideo.SDL_SetWindowBordered(handle, false);\n",
+				"SDLVideo.SDL_SetWindowBordered(handle, false);\n\t\tSDLVideo.SDL_ShowWindow(handle);\n"
+			],
+			[
+				"\t@Shadow @Final private long handle;\n",
+				"\t/** Hidden until it is on the second screen. */\n\t@org.spongepowered.asm.mixin.injection.ModifyArg(method = \"createWindow\", at = @At(value = \"INVOKE\", target = \"Lcom/mojang/renderpearl/api/device/GpuBackend;createWindow(Ljava/lang/String;IIJ)J\"), index = 3)\n\tprivate long seedhorizon$hidden(long flags) { return flags | SDLVideo.SDL_WINDOW_HIDDEN; }\n\n\t/** The game would put it back on the first screen. */\n\t@Inject(method = \"setWindowSizeAndPosition\", at = @At(\"HEAD\"), cancellable = true)\n\tprivate void seedhorizon$stay(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> ci) { ci.setReturnValue(true); }\n"
+			]
+		],
+		"OptionsMixin.java": [
+			[
+				"\t\tif (!Config.INSTANCE.forceVulkan) return;\n",
+				"\t\tif (!Config.INSTANCE.forceVulkan) return;\n\t\t// Iris 1.12.3 freezes the 26.3 Vulkan renderer whenever the window changes, even without this mod. Sodium alone is fine.\n\t\tif (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(\"iris\")) {\n\t\t\tdev.seedhorizon.SeedHorizon.LOG.info(\"Starting with OpenGL, because Iris for this version does not work with Vulkan\");\n\t\t\tpreferredGraphicsBackend.set(PreferredGraphicsApi.OPENGL);\n\t\t\tpreferredGraphicsBackendFromStartup = PreferredGraphicsApi.OPENGL;\n\t\t\treturn;\n\t\t}\n"
+			]
+		],
+		"Rules.java": [
+			[
+				"RandomState.createForGenerator(registries.lookupOrThrow(Registries.NOISE), seed, gen, LevelHeightAccessor.create(gen.getMinY(), gen.getGenDepth()))",
+				"RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, ((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) gen).generatorSettings().value())"
+			]
+		],
+		"ServerSeed.java": [
+			[
+				"\t/** Since 26.4 servers send the biome of every block, with the borders already blurred. */",
+				"\t/** Servers send biomes in steps of four blocks, before the borders are blurred. */"
+			],
+			[
+				"return c.getBiome(x, y, z);",
+				"return c.getNoiseBiome(x >> 2, y >> 2, z >> 2);"
+			],
+			[
+				"return new BiomeManager(source, BiomeManager.obfuscateSeed(world.seed()))::getBiome;",
+				"return (x, y, z) -> source.getNoiseBiome(x >> 2, y >> 2, z >> 2);"
+			]
+		],
+		"Noises.java": [
+			[
+				"to.asArrayUnsafe()",
+				"to.values"
+			]
+		],
+		"PortalScene.java": [
+			[
+				"com.mojang.blaze3d.vertex.VertexFormat;",
+				"com.mojang.renderpearl.api.vertex.VertexFormat;"
+			],
+			[
+				"(layer, fx, fy, fz, q, color, shade, light) -> {\n\t\t\t\t\tvar out = layer == ChunkSectionLayer.TRANSLUCENT ? clear : solid;\n\t\t\t\t\tfor (int i = 0; i < 4; i++) {\n\t\t\t\t\t\tvar p = q.position(i);\n\t\t\t\t\t\tlong uv = q.packedUV(i);\n\t\t\t\t\t\tout.vertex(fx + p.x(), fy + p.y(), fz + p.z(), color, shade, UVPair.unpackU(uv), UVPair.unpackV(uv), light);\n\t\t\t\t\t}\n\t\t\t\t}",
+				"layer -> new Corners(layer == ChunkSectionLayer.TRANSLUCENT ? clear : solid)"
+			],
+			[
+				"light.getColor(), light.getBrightness(i) & 255",
+				"light.getColor(i), 255"
+			],
+			[
+				"\tprivate static void put(Buffer out,",
+				"\t/** Fluids come as single corners in this version. */\n\tprivate record Corners(Buffer out) implements com.mojang.blaze3d.vertex.VertexConsumer {\n\t\t@Override public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) { out.vertex(x, y, z, color, 255, u, v, light); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int c) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setUv3(float u, float v) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { throw new UnsupportedOperationException(); }\n\t\t@Override public com.mojang.blaze3d.vertex.VertexConsumer setLineWidth(float w) { throw new UnsupportedOperationException(); }\n\t}\n\n\tprivate static void put(Buffer out,"
+			]
+		],
+		"PortalRenderer.java": [
+			[
+				"com.mojang.blaze3d.pipeline.RenderPipeline;",
+				"com.mojang.renderpearl.api.pipeline.RenderPipeline;"
+			],
+			[
+				"renderer.pipeline.RenderPipelines",
+				"renderer.RenderPipelines"
+			],
+			[
+				", pass.activeSubpass()",
+				""
+			],
+			[
+				".textureView()",
+				".getTextureView()"
+			],
+			[
+				"import net.minecraft.client.renderer.RenderPassLayouts;\n",
+				""
+			],
+			[
+				"RenderPassLayouts.COLOR_DEPTH, ",
+				""
+			],
+			[
+				"\t\tsky.prepare(state);\n\t\ttry (var pass = open(null)) {\n\t\t\tRenderSystem.bindDefaultUniforms(pass);\n\t\t\tsky.render(state, pass, new Vector4f(a.fog(), 1));\n\t\t}",
+				"\t\tsky.render(RenderSystem.getShaderFog(), state);"
+			]
+		],
+		"ClientLevelMixin.java": [
+			[
+				"getUncachedBiome",
+				"getUncachedNoiseBiome"
+			],
+			[
+				"x >> 2, y >> 2, z >> 2",
+				"x, y, z"
+			]
+		],
+		"PortalLevel.java": [
+			[
+				"x >> 2, y >> 2, z >> 2",
+				"x, y, z"
+			],
+			[
+				"mc.levelExtractor, l.sea",
+				"mc.levelExtractor, false, 0L, l.sea"
+			],
+			[
+				"getUncachedBiome",
+				"getUncachedNoiseBiome"
+			]
+		],
+		"Smooth.java": [
+			[
+				"com.mojang.blaze3d.pipeline.RenderPipeline;",
+				"com.mojang.renderpearl.api.pipeline.RenderPipeline;"
+			],
+			[
+				"import net.minecraft.client.renderer.RenderPassLayouts;\n",
+				""
+			],
+			[
+				"\"SeedHorizon smooth\", RenderPassLayouts.COLOR_ONLY, main",
+				"\"SeedHorizon smooth\", main"
+			],
+			[
+				", pass.activeSubpass()",
+				""
+			]
+		],
+		"Overlay.java": [
+			[
+				"g -> draw(g)",
+				"(g, time) -> draw(g)"
+			]
+		],
+		"Faces.java": [
+			[
+				"net.minecraft.client.renderer.chunk.ChunkSectionLayer.SOLID.vertexBufferFaceSize()",
+				"4 * com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK.getVertexSize()"
+			],
+			[
+				"\t\tlong at = data + (long) face * 32;\n\t\tint place = MemoryUtil.memGetInt(at);\n\t\tlong shape = data + (long) faces * 32 + (long) MemoryUtil.memGetInt(at + 20) * 128;\n\t\tfor (int c = 0; c < CORNERS; c++) for (int a = 0; a < 3; a++) to[c * 3 + a] = ((place >> a * 8 & 255) - 7) / 15F + MemoryUtil.memGetFloat(shape + c * 32 + a * 4);",
+				"\t\tint size = stride() / CORNERS;\n\t\tfor (int c = 0; c < CORNERS; c++) for (int a = 0; a < 3; a++) to[c * 3 + a] = MemoryUtil.memGetFloat(data + (long) (face * CORNERS + c) * size + a * 4);"
+			]
+		],
+		"Nearby.java": [
+			[
+				"there, like.bufferStartOffset(), like.bakedBufferOffset())",
+				"there)"
+			],
+			[
+				"\t\tint texel = BindGroupLayouts.TERRAIN_VERTEX_TEXEL_FORMAT.blockSize();\n\t\tlong at = slice.vertexBufferOffset(), shapes = at + p.count / 6L * layer.vertexBufferFaceSize();\n",
+				"\t\tp.base = (int) (slice.vertexBufferOffset() / com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK.getVertexSize());\n"
+			],
+			[
+				"o.getZ(), 1, (int) (at / texel), (int) (shapes / texel))",
+				"o.getZ(), 1)"
+			]
+		]
+	},
+	"classtweaker": [
+		"accessible\tfield\tnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer\tvalues\t[F",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\tupdateXZ\t(IIII)V",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\tupdateY\t(IIII)V",
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\t<init>\t(Lnet/minecraft/world/level/levelgen/material/MaterialSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"
+	]
+}

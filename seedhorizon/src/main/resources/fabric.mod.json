@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "seedhorizon",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Standalone seed-based LOD renderer: huge view distance, world curvature and Iris shader support.${about}",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.seedhorizon.SeedHorizon"], "sodium:config_api_user": ["dev.seedhorizon.compat.SodiumMenu"], "seedcrackerx": ["dev.seedhorizon.compat.SeedCracker"] },
+  "mixins": ["seedhorizon.mixins.json"${extra}],
+  "accessWidener": "seedhorizon.classtweaker",
+  "depends": { "fabricloader": ">=0.20.0", "minecraft": "${minecraft}", "fabric-api": ">=${fabricApi}", "java": ">=25" },
+  "jars": [{ "file": "META-INF/jars/seedcrackerx.jar" }],
+  "suggests": { "iris": "*", "sodium": "*" }
+}

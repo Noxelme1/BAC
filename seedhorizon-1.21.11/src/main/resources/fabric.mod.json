@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "seedhorizon",
+  "version": "${version}",
+  "name": "BigAhhhChunks",
+  "description": "Shows the land of a world far beyond the loaded chunks, made from its seed. On a server it tells players the seed.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.seedhorizon.Start"], "client": ["dev.seedhorizon.SeedHorizon"], "sodium:config_api_user": ["dev.seedhorizon.compat.SodiumMenu"] },
+  "mixins": ["seedhorizon.mixins.json"],
+  "accessWidener": "seedhorizon.accesswidener",
+  "depends": { "fabricloader": ">=0.17.0", "minecraft": "1.21.11", "fabric-api": "*", "java": ">=21" },
+  "suggests": { "iris": "*", "sodium": "*" }
+}

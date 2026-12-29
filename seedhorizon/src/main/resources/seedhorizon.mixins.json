@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "dev.seedhorizon.mixin",
+  "plugin": "dev.seedhorizon.Parts",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["CameraMixin", "MouseHandlerMixin", "FogRendererMixin", "OptionsMixin", "LevelRendererMixin", "DepthMixin", "LevelRendererEndMixin", "MinecraftMixin", "ClientLevelMixin", "ClientPacketListenerMixin", "LocalPlayerMixin", "PacketProcessorMixin", "PipelineCacheMixin", "VideoSettingsScreenMixin", "NetherPortalBlockMixin", "BlockStateMixin",
+		"BulkSectionAccessMixin",
+		"CappedProcessorMixin", "EntityTypeMixin", "ChunkStatusTasksMixin", "StructureStartMixin", "ChunkGeneratorMixin", "JigsawPlacerMixin", "PaletteMixin", "StructureTemplateMixin", "StructureCheckMixin", "TreeFeatureMixin",
+    "VulkanCommandEncoderMixin", "TreeContextMixin", "PlaceOnGroundMixin", "PaleMossDecoratorMixin", "PerlinNoiseMixin", "LerpSamplerMixin", "ShiftedNoiseMixin", "SmearedPerlinNoiseMixin", "IrisCameraUniformsMixin", "IrisTransformMixin", "IrisCacheMixin", "IrisSpirvMixin", "IrisDiscoverMixin",
+		"IrisDrawMixin", "IrisMatrixMixin", "IrisInverseMixin", "IrisPackMixin", "IrisPipelineMixin", "IrisSourceMixin", "IrisRetryMixin", "IrisDefinesMixin", "IrisOverrideMixin",
+    "IrisRealCameraMixin", "IrisManagerMixin", "IrisFogMixin", "IrisBiomeMixin", "IrisLightMixin", "LevelExtractorMixin", "GameRendererMixin", "CrackerTextMixin", "CrackerLogMixin", "ChatLogMixin", "SectionCompilerMixin", "MeshDataMixin", "CompiledSectionMeshMixin", "UberGpuBufferMixin", "RenderSectionMixin", "ChunkDrawsMixin", "ThreadingDetectorMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
