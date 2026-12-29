@@ -52,7 +52,7 @@
 	"seedhorizon.save_explored.tip": "Remembers visited chunks, so that buildings can be seen from afar.",
 	"seedhorizon.find_seed.tip": "Works out the seed on servers from structures, so that there is distant terrain as well.",
 	"seedhorizon.threads.tip": "How many threads work on the landscape. More is faster but leaves less for the game. Auto picks a number that suits your processor.",
-	"seedhorizon.force_vulkan.tip": "Always starts Minecraft with Vulkan. With Iris the game runs on OpenGL anyway.",
+	"seedhorizon.force_vulkan.tip": "Always starts Minecraft with Vulkan. Up to 26.3 OpenGL is usually faster. With Iris the game runs on OpenGL anyway.",
 	"seedhorizon.quality.1": "1:1 pixels",
 	"seedhorizon.quality.2": "Very high (2 px)",
 	"seedhorizon.quality.3": "High (3 px)",

@@ -29,6 +29,10 @@ public class OptionsMixin {
 
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void seedhorizon$useVulkan(CallbackInfo ci) {
+		if (Config.INSTANCE.leaveVulkan && preferredGraphicsBackend.get() == PreferredGraphicsApi.VULKAN) {
+			preferredGraphicsBackend.set(PreferredGraphicsApi.DEFAULT);
+			preferredGraphicsBackendFromStartup = PreferredGraphicsApi.DEFAULT;
+		}
 		if (!Config.INSTANCE.forceVulkan) return;
 		preferredGraphicsBackend.set(PreferredGraphicsApi.VULKAN);
 		preferredGraphicsBackendFromStartup = PreferredGraphicsApi.VULKAN;

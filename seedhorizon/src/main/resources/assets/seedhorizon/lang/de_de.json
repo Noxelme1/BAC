@@ -52,7 +52,7 @@
 	"seedhorizon.save_explored.tip": "Merkt sich besuchte Chunks, damit Gebautes auch aus der Ferne zu sehen ist.",
 	"seedhorizon.find_seed.tip": "Berechnet auf Servern den Seed aus Strukturen, damit es dort auch eine Fernsicht gibt.",
 	"seedhorizon.threads.tip": "Wie viele Rechenkerne die Landschaft berechnen. Mehr ist schneller, lässt dem Spiel aber weniger übrig. Auto wählt, was zu deinem Prozessor passt.",
-	"seedhorizon.force_vulkan.tip": "Startet Minecraft immer mit Vulkan. Mit Iris läuft das Spiel trotzdem mit OpenGL.",
+	"seedhorizon.force_vulkan.tip": "Startet Minecraft immer mit Vulkan. Bis 26.3 ist OpenGL meist schneller. Mit Iris läuft das Spiel trotzdem mit OpenGL.",
 	"seedhorizon.quality.1": "1:1 Pixel",
 	"seedhorizon.quality.2": "Sehr hoch (2 px)",
 	"seedhorizon.quality.3": "Hoch (3 px)",

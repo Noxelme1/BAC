@@ -23,17 +23,22 @@ public final class Config {
 
 	public boolean enabled = true;
 	/** Always start Minecraft with its Vulkan renderer. */
-	public boolean forceVulkan = true;
+	public boolean forceVulkan = DXGI;
 	/** With Vulkan on Windows: hand the pictures to the screen by DirectX. */
 	public boolean directPresent = true;
-	/** Whether this version of the game knows how to do that. */
-	public static final boolean DIRECT = java.util.Arrays.stream(net.minecraft.client.Options.class.getMethods()).anyMatch(m -> m.getName().equals("preferDXGIPresent")) && net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.WINDOWS;
+	/** Whether this version of the game knows how to do that, 26.4 and later. Without it Vulkan is slower than OpenGL. */
+	private static final boolean DXGI = java.util.Arrays.stream(net.minecraft.client.Options.class.getMethods()).anyMatch(m -> m.getName().equals("preferDXGIPresent"));
+	public static final boolean DIRECT = DXGI && net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.WINDOWS;
 	/** LOD view distance in chunks. */
 	public int distance = 1024;
 	/** How large a column of the distant land may be on screen, in pixels. */
 	public float pixels = 6;
 	/** The same up to 0.6.5: a tile is split while the camera is closer than this many times its size. */
 	private Float quality;
+	/** Which changes of the defaults these settings have been through. 1: OpenGL up to 26.3. */
+	private int changes;
+	/** Vulkan was only on because it used to be the default: the game is to forget it, too. */
+	public transient boolean leaveVulkan;
 	/** Chunks up to which the distance is shown block by block, like the real thing. */
 	public int sharp = Integer.getInteger("lodtest.sharp", 64);
 	/** Far cells look like single blocks as big as they are, instead of ground with many small ones. */
@@ -108,6 +113,13 @@ public final class Config {
 			SeedHorizon.LOG.warn("Unreadable config, using defaults", e);
 		}
 		if (c == null) c = new Config();
+		if (c.changes < 1) {
+			c.changes = 1;
+			if (!DXGI && c.forceVulkan) {
+				c.forceVulkan = false;
+				c.leaveVulkan = true;
+			}
+		}
 		if (c.curvature == null) c.curvature = Curvature.OWN;
 		if (c.curvature.radius > 0) c.bend((int) c.curvature.radius);
 		if (c.fog == null) c.fog = Fog.FOG;

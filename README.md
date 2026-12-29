@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.10.0 | Vulkan |
-| 26.3 | Fabric | 0.10.0 | OpenGL with Iris, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.10.0 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.10.0 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.10.0 | likewise |
+| 26.4.1 | Fabric | 0.10.1 | Vulkan |
+| 26.3 | Fabric | 0.10.1 | OpenGL by default, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.10.1 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.10.1 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.10.1 | likewise |
 
-Side editions 0.10.0: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.10.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -35,7 +35,8 @@ Side editions 0.10.0: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - **Own player ahead of the chunks (0.9.3):** the game draws nobody whose chunk section is not built, so in third person the player vanished above distant land. `EntityVisibleMixin` always lets through the player and what they ride. Test: `loading-self`, on 1.21.x `-Pprobe.self=true`.
 - **Fewer faces (0.10.0):** `Joiner` may run one rectangle through cells that lie in solid ground, as nobody sees them: 9-12 % fewer faces, about 8 % less memory on the card, same picture (26.4.1, compared within one run). `Mesher.buried` says what counts as solid. Only for our own shader, not with packs.
 - **Leaves (0.10.0):** `Foliage` leaves out faces between two leaf blocks of real chunks. `HIDDEN` (default) only where the leaf in front is closed in on all sides: 20 % of all near faces in a forest, no visible difference. `ALL` as in the video by xsoras: 48 %, but flat crowns look thinner. 26.3 with Sodium, Iris and a pack, near chunks only: 97 / 103 / 110 fps for off / hidden / all. Hooks: game, Fabric API (Indigo) and Sodium, one mixin each. Tests: part `foliage` of `PxTest` (stand low, real chunks have to be in reach), on 1.21.x `-Pprobe.foliage=true`.
-- **Vulkan on Windows (0.10.0):** the normal output waits in `vkQueuePresentKHR` (render thread 6-10 ms). The game's own option "Prefer DXGI Present" avoids that (2.1-4.8 ms, about as fast as OpenGL); `directPresent` turns it on. Only 26.4.x has it, so on 26.3 and 26.2 OpenGL is faster than Vulkan.
+- **Vulkan on Windows (0.10.0):** the normal output waits in `vkQueuePresentKHR` (render thread 6-10 ms). The game's own option "Prefer DXGI Present" avoids that (2.1-4.8 ms, about as fast as OpenGL); `directPresent` turns it on. Only 26.4.x has it. On 26.3 OpenGL held 118-120 fps where Vulkan came to 109-115 (cap 120, two runs each; one OpenGL run was disturbed at one spot), so since 0.10.1 both 26.3 and 26.2 leave the choice to the game, which takes OpenGL. Settings from before are changed once (`Config.changes`), a later choice of Vulkan stays.
+- **Known Ground (Forge 1.20.1, MIT, by Naka), looked at as a source of faster chunks:** 26.3 and later already do most of it themselves (each function once, surface and caves of several chunks at a time). It fits 1.21.1 and 1.21.11, which still make the surface and caves one chunk after the other. Not taken over, nothing measured.
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.

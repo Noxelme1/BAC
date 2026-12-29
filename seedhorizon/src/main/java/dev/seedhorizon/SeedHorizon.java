@@ -137,6 +137,10 @@ public class SeedHorizon implements ClientModInitializer {
 			WorldId.left();
 		});
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
+			if (Config.INSTANCE.leaveVulkan) {
+				mc.options.save();
+				Config.INSTANCE.save();
+			}
 			if (backend().toLowerCase().contains("vulkan")) LOG.info("Rendering with Vulkan");
 			else if (!Config.INSTANCE.forceVulkan) LOG.info("Rendering with {}, as chosen in the settings", backend());
 			else if (IRIS) LOG.info("Rendering with {}, because of Iris", backend());
