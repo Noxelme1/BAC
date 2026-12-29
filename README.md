@@ -94,3 +94,10 @@ Ground rules of mods may ask the chunk for its slope (Nature's Spirit, Lithostit
 2. Larion: rounding per chunk of shifted lookups.
 3. Big Globe: trees of its own scripts.
 4. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.
+
+## License
+Copyright (C) 2026 Noxelme1. BigAhhhChunks is under the GNU Lesser General Public License, version 3 only (`COPYING.LESSER`, which builds on `COPYING`). Versions up to 0.9.2 were released under the MIT license and stay so.
+
+Parts by others keep their own licenses:
+- The seed search on servers is an adapted SeedCrackerX by KaptainWutax and 19MisterX98, MIT (`LICENSE_seedcrackerX`): `src/cracker`, `src/port26_*`.
+- The rabbit in the Gubby edition is "gubby" by amogusstrikesback2 on Sketchfab, CC BY 4.0, converted.

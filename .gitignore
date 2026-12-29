@@ -3,6 +3,9 @@
 !*/
 !/.gitignore
 !/README.md
+!/COPYING
+!/COPYING.LESSER
+!/LICENSE_seedcrackerX
 !/seedhorizon/src/**/*.java
 !/seedhorizon/src/**/*.json
 !/seedhorizon/src/**/*.classtweaker

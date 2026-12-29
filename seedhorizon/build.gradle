@@ -255,7 +255,7 @@ dependencies {
 	compileOnly files(cracker)
 	runtimeOnly files(crackerJar)
 }
-jar { from(crackerJar) { into "META-INF/jars"; rename { "seedcrackerx.jar" } } }
+jar { from("../COPYING", "../COPYING.LESSER", "../LICENSE_seedcrackerX"); from(crackerJar) { into "META-INF/jars"; rename { "seedcrackerx.jar" } } }
 
 // Runs the finished files the way a player's launcher does.
 if (older) processGametestResources { inputs.property "window", "checked"; filesMatching("seedhorizon-test.mixins.json") { filter { it.replace('"WindowMixin"', '"WindowMixin", "ShowMixin"') } } }

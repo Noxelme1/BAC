@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "${name}",
   "description": "Standalone seed-based LOD renderer: huge view distance, world curvature and Iris shader support.${about}",
-  "license": "MIT",
+  "license": "LGPL-3.0-only",
   "environment": "client",
   "entrypoints": { "client": ["dev.seedhorizon.SeedHorizon"], "sodium:config_api_user": ["dev.seedhorizon.compat.SodiumMenu"], "seedcrackerx": ["dev.seedhorizon.compat.SeedCracker"] },
   "mixins": ["seedhorizon.mixins.json"${extra}],
