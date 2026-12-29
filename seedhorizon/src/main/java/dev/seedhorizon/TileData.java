@@ -20,6 +20,8 @@ public final class TileData {
 	/** From afar a cell holds at most one box, standing for all its trees: as in Canopy, 0 for none. Null without crowns. */
 	public int[] crown, crownMore, crownTint;
 	public short[] crownLook;
+	/** Whether some of the trees are only what is usual, because nobody has looked at their biome yet. */
+	boolean guessed;
 
 	/** Only what the player has seen, without a seed. Such land has no caves, and nothing around it that would hide what lies below. */
 	public boolean alone;

@@ -1163,7 +1163,7 @@ public final class LodManager implements AutoCloseable {
 			try {
 				// The picture takes only so much at a time, and finished tiles must not fill the computer's memory until then.
 				while (waiting.get() > MOST_WAITING && !closed && e == epoch.get()) java.util.concurrent.locks.LockSupport.parkNanos(4_000_000);
-				if (d == null) d = (s = sample(t, draft, rushed, deep, l.compact(), grown)).data;
+				if (d == null) d = (s = sample(t, draft, rushed, deep, polish, l.compact(), grown)).data;
 				long clock = System.nanoTime();
 				m = Mesher.mesh(d, t.step, planet, l, t.x0, t.z0);
 				Cost.MESH.since(clock);
@@ -1184,7 +1184,7 @@ public final class LodManager implements AutoCloseable {
 		}));
 	}
 
-	private Sample sample(Tile t, boolean draft, boolean rushed, boolean deep, boolean compact, Voxels grown) {
+	private Sample sample(Tile t, boolean draft, boolean rushed, boolean deep, boolean polish, boolean compact, Voxels grown) {
 		TileData d;
 		byte[] fresh = null;
 		long start = System.nanoTime();
@@ -1195,7 +1195,9 @@ public final class LodManager implements AutoCloseable {
 			draft = false;
 			rushed = kept.rushed();
 		} else if (terrain != null) {
-			d = terrain.tile(t.x0, t.z0, t.step, Config.INSTANCE.trees && grown == null, draft, rushed, deep);
+			d = terrain.tile(t.x0, t.z0, t.step, Config.INSTANCE.trees && grown == null, draft, rushed, deep, polish);
+			// Once there is nothing else to do it is made again.
+			rushed |= d.guessed;
 			// From this far nobody sees that they were grown on a quicker ground.
 			if (grown != null) d.trees = grown;
 			Cost.level(t.level, draft, System.nanoTime() - start);

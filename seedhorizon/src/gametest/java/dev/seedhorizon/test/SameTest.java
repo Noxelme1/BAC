@@ -141,7 +141,7 @@ final class SameTest {
 					if (ctx.computeOnClient(mc -> r ? mc.levelRenderer.hasRenderedAllSections() && mc.level.getChunkSource().getLoadedChunksCount() >= (2 * radius + 1) * (2 * radius + 1) * .8 : SeedHorizon.lods() != null && SeedHorizon.lods().unfinished == 0 && SeedHorizon.lods().extra == 0 && SeedHorizon.lods().reach >= SeedHorizon.lods().fullReach())) break;
 					ctx.waitTicks(5);
 				}
-				ctx.waitTicks(r ? 30 : 4);
+				ctx.waitTicks(r ? 30 : Integer.getInteger("lodtest.wait", 4));
 				if (!r) System.out.println("LODTEST same " + i + " " + dev.seedhorizon.Cost.HOUSES.times.sum() + " times houses " + dev.seedhorizon.Cost.HOUSES.nanos.sum() / 1000000 + " ms, ground " + dev.seedhorizon.Cost.SHAPE.nanos.sum() / 1000000 + " ms, trees " + dev.seedhorizon.Cost.TREES.nanos.sum() / 1000000 + " ms, " + ctx.computeOnClient(mc -> SeedHorizon.lods().shown()));
 				for (String t : times.split(",")) {
 					server.runCommand("time set " + t);

@@ -8,6 +8,6 @@ a=sorted(glob.glob('*same-*-a-lod.png'),key=lambda f:f[5:]); b=sorted(glob.glob(
 for i,(x,y) in enumerate(zip(a,b)):
     A=Image.open(x).convert('RGB');B=Image.open(y).convert('RGB'); o=Image.new('RGB',(A.width*2,A.height)); o.paste(A,(0,0)); o.paste(B,(A.width,0)); o.save('../../../%s-%d.png'%(sys.argv[1],i))
     w,h=A.size; box=(w//2-90,h//2-90,w//2+90,h//2+90)
-    m=[tuple(round(sum(p[k] for p in I.crop(box).getdata())/32400) for k in range(3)) for I in (A,B)]; print(i,'middle: ours',m[0],'real',m[1])
+    m=[I.crop(box).resize((1,1),Image.BOX).getpixel((0,0)) for I in (A,B)]; print(i,'middle: ours',m[0],'real',m[1])
 P
 cd ../../../..

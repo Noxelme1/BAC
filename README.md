@@ -30,11 +30,11 @@ Side editions: DHShaders 0.8.8 (`-Pfarshaders`), Gubby 0.8.9 (`-Pgubby`, 26.3 on
 - **Security:** the seed search sent fake digging packets (risk of a kick or ban); fixed in the source of all versions, still in every released jar up to 0.9.0. Seed in the log, oversized chunks and broken cache files are fixed.
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
-- **Trees:** place, size and kind match the real ones up to cell size 16. Beyond that and in unfinished tiles there was one guessed kind per biome (forest = only oak), so kinds could not be told apart. `Grove` replaces that guess.
+- **Trees:** place, size and kind match the real ones up to cell size 16. Beyond that and in unfinished tiles there was one guessed kind per biome (forest = only oak), so kinds could not be told apart. `Grove` replaces that guess: mean colours now match in eight biomes and birches show among oaks. Learning blocked all threads at the start (tree time 10.6 s → 44.7 s), so it only happens when idle: tiles are marked `guessed` and made again (`LodManager.polish`), start time as before (10.6 s).
 
 ## Open
-1. Test `Grove`: tree kinds from afar, load time, fps.
-2. Show JJThunder with the best settings (`pixels` 1, `sharp` 128).
+1. Measure fps with `Grove`, then carry it over to the ports.
+2. Show JJThunder with the best settings (`pixels` 1, `sharp` 128, 1920x1080, `mods` test with `-Plodtest.wait=300`); at the start it needs minutes until all is there.
 3. Better quality without losing fps, measured before and after.
 4. Test all versions, also with shaders; carry the changes over to the ports.
 5. New jars 0.9.1 for all versions, plus DHShaders and Gubby.

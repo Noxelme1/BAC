@@ -27,6 +27,8 @@ final class ModsTest {
 		boolean remote = "server".equals(System.getProperty("lodtest.part"));
 		SeedHorizon.pretendRemote = remote;
 		try (var sp = ctx.worldBuilder().setUseConsistentSettings(false).adjustSettings(ModsTest::world).create()) {
+			int wide = Integer.getInteger("lodtest.wide", 0);
+			if (wide > 0) ctx.getInput().resizeWindow(wide, wide * 9 / 16);
 			long start = System.nanoTime();
 			for (String c : new String[]{"gamemode spectator @a", "gamerule advance_time false", "gamerule advance_weather false", "time set 2000"}) sp.getServer().runCommand(c);
 			if (remote) {
@@ -41,10 +43,16 @@ final class ModsTest {
 			for (int i = 0; i < looks.length; i++) {
 				var l = looks[i].split(" ");
 				sp.getServer().runCommand("tp @a " + x + " " + l[0] + " " + z + " " + l[2] + " " + l[3]);
-				for (int s = 0; s < (i == 0 ? 12 : 5); s++) {
+				for (int s = 0; s < (Integer.getInteger("lodtest.wait", 0) > 0 ? 1 : i == 0 ? 12 : 5); s++) {
 					ctx.waitTicks(100);
 					System.out.println("LODTEST mods look " + i + " after " + (System.nanoTime() - start) / 1000000000 + " s: " + ctx.computeOnClient(mc -> mc.getFps() + " fps, " + (SeedHorizon.lods() == null ? "nothing" : SeedHorizon.lods().waiting())));
 					if (i == 0 && s == 1) ctx.takeScreenshot("lod-mods-early");
+				}
+				int most = Integer.getInteger("lodtest.wait", 0);
+				if (most > 0) {
+					long t = System.nanoTime();
+					for (int calm = 0; calm < 5 && System.nanoTime() - t < most * 1_000_000_000L; calm = ctx.computeOnClient(mc -> SeedHorizon.lods().busy()) ? 0 : calm + 1) ctx.waitTicks(10);
+					System.out.println("LODTEST mods look " + i + " waited " + (System.nanoTime() - t) / 1000000000 + " s more: " + ctx.computeOnClient(mc -> SeedHorizon.lods().waiting()));
 				}
 				ctx.takeScreenshot("lod-mods-" + i);
 				if (i == 1) for (int d = 0; d <= 120; d += 24) {

@@ -1199,7 +1199,10 @@ public final class SeedTerrain {
 	public TileData tile(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed) { return tile(x0, z0, step, withTrees, draft, rushed, false); }
 
 	/** deep: with the tunnels no daylight gets to. */
-	public TileData tile(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed, boolean deep) {
+	public TileData tile(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed, boolean deep) { return tile(x0, z0, step, withTrees, draft, rushed, deep, true); }
+
+	/** learn: takes the time to look at the trees of biomes nobody has seen yet. Otherwise the tile is marked as guessed. */
+	TileData tile(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed, boolean deep, boolean learn) {
 		long clock = System.nanoTime();
 		var t = new TileData();
 		// Cells of 4 blocks and more are sampled on the game's own noise grid; anywhere else costs four times as much.
@@ -1327,7 +1330,7 @@ public final class SeedTerrain {
 			if (exact && !draft) t.trees = flora.collect(x0 - step, z0 - step, W * step, step <= Plants.STEP);
 			else {
 				boolean real = !draft && !rushed && step <= CANOPY_STEP;
-				var groves = real ? null : groves(style, step, ox, oz);
+				var groves = real ? null : groves(t, style, step, ox, oz, learn && !draft && !rushed);
 				if (step <= CROWN_STEP) crowns(t, style, barren, groves, step, ox, oz, real);
 				if (!real) forestTint(t, style, barren, groves, step);
 			}
@@ -1547,11 +1550,15 @@ public final class SeedTerrain {
 	private final Map<Holder<Biome>, Grove> groves = new java.util.concurrent.ConcurrentHashMap<>();
 
 	/** Looks at the real trees in a few places of a biome, all of them within the tile. Null if it has none or if that would take too long. */
-	private Grove grove(Surface.Style s, Surface.Style[] style, int step, int ox, int oz) {
+	private Grove grove(TileData t, Surface.Style s, Surface.Style[] style, int step, int ox, int oz, boolean learn) {
 		var biome = s.holder();
 		var known = groves.get(biome);
 		if (known != null && known.done()) return known;
 		if (slow() || !far.grows(biome)) return null;
+		if (!learn) {
+			t.guessed |= known == null;
+			return known;
+		}
 		var places = new it.unimi.dsi.fastutil.longs.LongArrayList();
 		// First where the biome goes on to all sides.
 		for (int pass = 0; pass < 2 && places.isEmpty(); pass++) for (int k = 0; k < W * W && places.size() < Grove.PLACES; k++) {
@@ -1576,9 +1583,9 @@ public final class SeedTerrain {
 	}
 
 	/** The groves of all biomes in a tile. */
-	private Map<Surface.Style, Grove> groves(Surface.Style[] style, int step, int ox, int oz) {
+	private Map<Surface.Style, Grove> groves(TileData t, Surface.Style[] style, int step, int ox, int oz, boolean learn) {
 		var all = new IdentityHashMap<Surface.Style, Grove>();
-		for (var s : style) if (s != null && !all.containsKey(s)) all.put(s, grove(s, style, step, ox, oz));
+		for (var s : style) if (s != null && !all.containsKey(s)) all.put(s, grove(t, s, style, step, ox, oz, learn));
 		return all;
 	}
 
