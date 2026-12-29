@@ -26,7 +26,7 @@ final class TerrainTest {
 					trace(server, System.getProperty("lodtest.trace"));
 					return;
 				}
-				for (var dim : java.util.List.of(Level.OVERWORLD, Level.END, Level.NETHER)) try {
+				for (var dim : java.util.List.of(Level.OVERWORLD, Level.END, Level.NETHER)) if (System.getProperty("lodtest.dim", dim.identifier().getPath()).equals(dim.identifier().getPath())) try {
 					compare(server.getLevel(dim));
 				} catch (Exception e) {
 					System.out.println("LODTEST terrain " + dim.identifier().getPath() + " failed: " + e);
@@ -52,10 +52,48 @@ final class TerrainTest {
 		var t = new SeedTerrain(l);
 		double start = (System.nanoTime() - a) / 1e6;
 		System.out.printf("LODTEST terrain %s: %s, set up in %.0f ms, %s%n", dim, l.getChunkSource().getGenerator().getBiomeSource().getClass().getSimpleName(), start, t.kind());
-		int[] steps = l.dimensionType().hasCeiling() ? new int[0] : new int[]{1, 2, 4, 8, 16, 32, 64};
+		int[] steps = l.dimensionType().hasCeiling() ? new int[0] : java.util.Arrays.stream(System.getProperty("lodtest.steps", "1,2,4,8,16,32,64").split(",")).mapToInt(Integer::parseInt).toArray();
 		var out = new StringBuilder();
 		Map<String, Integer> wrong = new TreeMap<>(), far = new TreeMap<>();
 		int spots = Integer.getInteger("lodtest.starts", 40);
+		// Land close to the bottom of the world: in ours by cell size, and what the game has there.
+		if (System.getProperty("lodtest.low") != null) {
+			String[] at = System.getProperty("lodtest.low").split(",");
+			for (int step : steps) {
+				int size = 64 * step, x0 = Math.floorDiv(Integer.parseInt(at[0]), size) * size, z0 = Math.floorDiv(Integer.parseInt(at[1]), size) * size, half = step < 4 ? step / 2 : step / 2 & ~3, told = 0, low = 0;
+				for (boolean rushed : new boolean[]{true, false}) {
+					var d = t.tile(x0, z0, step, false, false, rushed);
+					Map<String, Integer> kinds = new TreeMap<>();
+					for (int z = 0; z < 64; z++) for (int x = 0; x < 64; x++) {
+						int i = TileData.idx(x, z), wx = x0 + x * step + half, wz = z0 + z * step + half;
+						if (d.ground[i] == TileData.NONE && d.water[i] == TileData.NONE || d.ground[i] > Integer.getInteger("lodtest.upto", 12)) continue;
+						low++;
+						String is = "";
+						if (told < 6 && (x * 7 + z * 13) % 31 == 0) {
+							told++;
+							var c = l.getChunk(wx >> 4, wz >> 4);
+							is = " really " + c.getHeight(Heightmap.Types.WORLD_SURFACE, wx & 15, wz & 15) + " " + name(c.getBlockState(new BlockPos(wx, Math.max(l.getMinY(), c.getHeight(Heightmap.Types.WORLD_SURFACE, wx & 15, wz & 15)), wz)).getBlock()) + " at " + wx + "," + wz;
+						}
+						kinds.merge("ground " + (d.ground[i] == TileData.NONE ? "none" : d.ground[i] / 8 * 8 + "+") + " water " + d.water[i] + " " + name(Looks.get(d.topLook[i]).state().getBlock()) + is, 1, Integer::sum);
+					}
+					System.out.println("LODTEST terrain " + dim + " low at step " + step + (rushed ? " rushed " : " ") + low + ": " + kinds);
+				}
+			}
+			return;
+		}
+		// How long a tile takes as the game asks for it: first in a hurry, then with everything.
+		if (Boolean.getBoolean("lodtest.ways")) for (int step : steps) for (boolean rushed : new boolean[]{true, false}) {
+			var w = new SeedTerrain(l);
+			int tiles = Math.min(spots, step < 32 ? 6 : 14);
+			long[] each = new long[tiles];
+			for (int k = 0; k < tiles; k++) {
+				int size = 64 * step;
+				a = System.nanoTime();
+				w.tile(Math.floorDiv((int) (k * 0x9E3779B1L % 40000) + 3000, size) * size, Math.floorDiv((int) (k * 0x85EBCA77L % 40000), size) * size, step, true, false, rushed);
+				each[k] = System.nanoTime() - a;
+			}
+			System.out.printf("LODTEST terrain %s step %d: %s %.1f ms a tile, slowest %.0f ms%n", dim, step, rushed ? "rushed" : "with everything", java.util.Arrays.stream(each).average().orElse(0) / 1e6, java.util.Arrays.stream(each).max().orElse(0) / 1e6);
+		}
 		long game = 0;
 		for (int step : steps) {
 			int n = 0, land = 0, off = 0, top = 0, voids = 0, water = 0;

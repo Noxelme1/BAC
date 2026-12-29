@@ -52,6 +52,34 @@ final class LoadingTest {
 				return;
 			}
 			sp.getServer().runCommand("gamemode spectator @a");
+			if (System.getProperty("lodtest.only").equals("loading-endpics")) {
+				ctx.runOnClient(mc -> {
+					Config.INSTANCE.curvature = Config.Curvature.OFF;
+					mc.options.renderDistance().set(6);
+					mc.options.framerateLimit().set(30);
+				});
+				ctx.runOnClient(mc -> {
+					for (String off : System.getProperty("lodtest.without", "").split(",")) if (!off.isEmpty()) try {
+						Config.class.getField(off).setBoolean(Config.INSTANCE, false);
+					} catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+				});
+				String[] at = System.getProperty("lodtest.spots", "20000 120 0 45 8;40000 260 0 135 25").split(";");
+				for (int i = 0; i < at.length; i++) {
+					sp.getServer().runCommand("execute in minecraft:the_end run tp @a " + at[i]);
+					ctx.waitTicks(80);
+					ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions.of("lod-end-" + i + "-early").withSize(1600, 900));
+					int w = 0;
+					for (; w < 2400 && ctx.computeOnClient(mc -> SeedHorizon.lods() == null || SeedHorizon.lods().queued() > 0); w += 5) ctx.waitTicks(5);
+					ctx.waitTicks(60);
+					System.out.printf("LODTEST loading end picture %d after %d more ticks%n", i, w);
+					ctx.takeScreenshot(net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions.of("lod-end-" + i + "-late").withSize(1600, 900));
+				}
+				return;
+			}
+			if (System.getProperty("lodtest.only").equals("loading-end")) {
+				for (int i = 1; i <= 3; i++) go(ctx, sp, "end " + i, 20000 * i + " 120 0 45 8", "execute in minecraft:the_end run tp @a ");
+				return;
+			}
 			if (System.getProperty("lodtest.only").equals("loading-trace")) {
 				go(ctx, sp, "teleport to new land 1", "40000 160 0 45 8");
 				return;
@@ -149,7 +177,9 @@ final class LoadingTest {
 		}
 	}
 
-	private static void go(ClientGameTestContext ctx, TestSingleplayerContext sp, String name, String to) {
+	private static void go(ClientGameTestContext ctx, TestSingleplayerContext sp, String name, String to) { go(ctx, sp, name, to, "tp @a "); }
+
+	private static void go(ClientGameTestContext ctx, TestSingleplayerContext sp, String name, String to, String how) {
 		double x = Double.parseDouble(to.substring(0, to.indexOf(' ')));
 		if (RANGES) {
 			// The clock starts with the last picture of the old place, however long the first one of the new place takes.
@@ -157,13 +187,13 @@ final class LoadingTest {
 				arm();
 				target = x;
 			});
-			sp.getServer().runCommand("tp @a " + to);
+			sp.getServer().runCommand(how + to);
 			for (int i = 0; i < 200 && ctx.computeOnClient(mc -> start == 0); i++) ctx.waitTick();
 			report(ctx, name);
 			target = Double.NaN;
 			return;
 		}
-		sp.getServer().runCommand("tp @a " + to);
+		sp.getServer().runCommand(how + to);
 		for (int i = 0; i < 100 && ctx.computeOnClient(mc -> Math.abs(mc.player.getX() - x) > 100); i++) ctx.waitTick();
 		ctx.runOnClient(mc -> arm());
 		report(ctx, name);

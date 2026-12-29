@@ -1214,7 +1214,10 @@ public final class LodManager implements AutoCloseable {
 		// Where the player has seen other ground than the seed gives, the caves below are no longer known.
 		if (before != null) for (int i = 0; i < before.length; i++) if (before[i] != d.ground[i]) d.hollow[i] = deep ? below(d.hollow[i], Math.min(before[i], d.ground[i]) - UNTOUCHED) : null;
 		d.shade(t.step);
-		if (terrain != null) d.sea = terrain.sea();
+		if (terrain != null) {
+			d.sea = terrain.sea();
+			d.solid = !terrain.holes();
+		}
 		d.woods(t.step);
 		// The colour of water comes from its true depth, so before that is rounded.
 		if (compact && t.step >= SOLID_WATER) d.solidWater();

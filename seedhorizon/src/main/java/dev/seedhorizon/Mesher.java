@@ -1016,7 +1016,8 @@ public final class Mesher {
 	 * the second one, at the same height everywhere, is for what gets past the edge of the first.
 	 */
 	private void bottom(int px, int pz) {
-		if (t.alone) return;
+		// Without caves, as in the End, nobody can look out below the land, and the floors themselves would be seen between the islands.
+		if (t.alone || t.solid) return;
 		for (int z = 0; z < PART; z++) for (int x = 0; x < PART; x++) if (t.ground[idx(px + x, pz + z)] == NONE) return; // Islands in the void really have nothing below.
 		if (lowest == Integer.MAX_VALUE) for (int i = 0; i < W * W; i++) {
 			if (t.ground[i] != NONE) lowest = Math.min(lowest, t.ground[i]);

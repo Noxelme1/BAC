@@ -25,6 +25,7 @@
 !/seedhorizon/build/rc.sh
 !/seedhorizon/build/hi.sh
 !/seedhorizon/build/idle.ps1
+!/seedhorizon/build/releases.sh
 !/seedhorizon-1.21*/port/port.py
 !/seedhorizon-1.21*/port/rules.py
 !/seedhorizon-1.21*/port/new.py

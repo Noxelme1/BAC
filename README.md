@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.9.1 | Vulkan |
-| 26.3 | Fabric | 0.9.1 | OpenGL with Iris, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.9.1 (first release) | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.2 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.9.1 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.9.1 | likewise |
+| 26.4.1 | Fabric | 0.9.2 | Vulkan |
+| 26.3 | Fabric | 0.9.2 | OpenGL with Iris, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.9.2 | `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.2 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.9.2 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.9.2 | likewise |
 
-Side editions 0.9.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.9.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -24,12 +24,14 @@ Side editions 0.9.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubb
 - `Mesher` – faces of a tile. `Looks` – colours and textures. `LodRenderer` – drawing. `Veil` – leaves out what is hidden.
 - `Buildings` – structures. `Explored`, `Capture` – visited chunks on servers. `TileCache` – tiles on disk.
 - `Alpina`, `Tellus`, `Distant` – terrain mods. `IrisFar` – shaders for the distance. `src/cracker` – finding the seed on servers.
-- Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
+- Releases: `build/releases.sh` puts finished versions on GitHub. Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
 
 ## Settled results
 - **Security:** the seed search sent fake digging packets (risk of a kick or ban); fixed in 0.9.1 for all versions, still in every released jar up to 0.9.0. Seed in the log, oversized chunks and broken cache files are fixed.
 - **Saved terrain:** tiles with sorts of plants but no plant were read wrongly and made again at every start (197 in one test run, now 0). `SafetyTest` checks writing against reading.
 - **Speed 0.9.1 against 0.9.0 (26.4.1):** same fps, loading time and memory, graphics time the same or slightly lower (one run each, cap 90).
+- **End (0.9.2):** with BetterEnd nothing was to be seen in the distance for about 50 s, now it is there after 0.2 s and sharp after 5-8 s instead of 56-59 s (26.3, one run each). Two causes: far ground looked for buildings although none are shown there (`SeedTerrain.heights`), and the noise of the islands was worked out 625 times per question (`Islands` remembers it, bit for bit the same).
+- **Dark patches in the End** were the floors that close caves from below (`Mesher.bottom`); worlds without caves (`TileData.solid`) get none.
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
@@ -81,15 +83,14 @@ Known limits:
 - Big Globe has its own generator: ground partly right, no trees, slow (1.21.11). On 26.3 it needs a newer Fabric API and does not start by itself.
 - Larion shifts lookups across chunk borders, where the game rounds differently per chunk: ground up to a block off, and trees with it.
 - WWOO rebuilds its rock afterwards; about 900 ms a chunk.
-- BetterEnd works out every column by itself; far tiles take seconds.
+- BetterEnd: refining far tiles with real trees and buildings takes seconds each, in the background. On 26.2 near tiles take 2-3 s each as well.
 - JJThunder To The Max works on 26.2 and older only. Towns and Towers crashes by itself on 26.4.1.
 - Biomes O' Plenty's Endscraper and StringyCobweb cannot be previewed on 26.4.1.
 
 Ground rules of mods may ask the chunk for its slope (Nature's Spirit, Lithostitched). Up to 26.2 they get a stand-in (`Skin.Slope`), from 26.3 on the game hands over the slope itself.
 
 ## Open
-1. BetterEnd: coarser far End tiles would load much faster, but look coarser. To be decided by the user.
-2. Oh The Biomes We've Gone on 1.21.1: one grove (palisade_grove) is mostly wrong.
-3. Larion: rounding per chunk of shifted lookups.
-4. Big Globe: trees of its own scripts.
-5. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.
+1. Oh The Biomes We've Gone on 1.21.1: one grove (palisade_grove) is mostly wrong.
+2. Larion: rounding per chunk of shifted lookups.
+3. Big Globe: trees of its own scripts.
+4. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.

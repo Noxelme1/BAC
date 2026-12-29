@@ -4,6 +4,6 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": ["ChunkStatusTasksMixin", "StructureStartMixin"],
   "client": ["ChatLogMixin", "CrackerLogMixin", "LevelRendererMixin", "ClientLevelMixin", "FogRendererMixin", "GameRendererMixin", "MinecraftMixin", "OptionsMixin", "MouseHandlerMixin", "VideoSettingsScreenMixin", "BulkSectionAccessMixin", "JigsawPlacerMixin", "ChunkGeneratorMixin", "CappedProcessorMixin", "EntityTypeMixin", "PaletteMixin", "StructureTemplateMixin", "StructureCheckMixin",
- "ServerChunkCacheMixin", "TreeFeatureMixin", "PaleMossDecoratorMixin", "IrisTransformMixin", "IrisCameraUniformsMixin", "IrisInverseMixin", "IrisLightMixin"],
+ "ServerChunkCacheMixin", "EndIslandMixin", "TreeFeatureMixin", "PaleMossDecoratorMixin", "IrisTransformMixin", "IrisCameraUniformsMixin", "IrisInverseMixin", "IrisLightMixin"],
   "injectors": { "defaultRequire": 1 }
 }

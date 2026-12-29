@@ -45,6 +45,8 @@ public final class TileData {
 
 	/** Height the big blocks are stacked from, so that no shore moves. */
 	public int sea = 63;
+	/** There are no caves in this world that could open below its land. */
+	public boolean solid;
 
 	/** Sky light << 4 | block light above the ground where it is known, or null. */
 	public byte[] light;

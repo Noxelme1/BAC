@@ -72,6 +72,7 @@ public final class SeedTerrain {
 	private final DensityFunction base;
 	/** Whether caves may open in the ground, which then is looked at block by block. */
 	private final boolean holes;
+	boolean holes() { return holes; }
 	/** For samples that are at least 8 blocks apart. */
 	private final DensityFunction coarse;
 	/** Near trees stand on block exact ground. For far ones, where a block is hardly a pixel, a quicker ground will do. */
@@ -1020,7 +1021,8 @@ public final class SeedTerrain {
 			fine(out, est, nx, nz, x0, z0, 1, 4, nearSy, density);
 		} else if (est == null) {
 			// Every column of the End is expensive, so sample every other one. Mods stack thin islands there.
-			fine(out, null, nx, nz, x0, z0, step, Math.max(4, step * 2), step >= 16 && height <= 128 ? 2 * sy : sy, step >= 4 ? coarse : density);
+			// Looking for buildings takes longer than the ground, and mods bring many. From where none are shown nobody sees what they level.
+			fine(out, null, nx, nz, x0, z0, step, Math.max(4, step * 2), step >= 16 && height <= 128 ? 2 * sy : sy, step >= 4 ? coarse : density, villages && step <= CANOPY_STEP);
 		} else if (step >= estimateOnly) {
 			for (int i = 0; i < out.length; i++) out[i] = (short) est[i];
 		} else {
