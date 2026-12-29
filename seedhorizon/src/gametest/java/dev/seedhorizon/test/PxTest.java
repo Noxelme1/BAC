@@ -56,6 +56,9 @@ final class PxTest {
 		pass.writeTimestamp(pool, at);
 	}
 
+	private static long cpu;
+	private static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+
 	private static void say(ClientGameTestContext ctx, String name, int ticks) {
 		ctx.waitTicks(5);
 		ctx.runOnClient(mc -> {
@@ -64,8 +67,10 @@ final class PxTest {
 			STUCK.clear();
 			LodRenderer.calls = 0;
 			java.util.Arrays.fill(SeedHorizon.CPU, 0);
+			cpu = THREADS.getCurrentThreadCpuTime();
 		});
 		ctx.waitTicks(ticks);
+		System.out.println("LODTEST busy " + name + ": render thread " + ctx.computeOnClient(mc -> "%.2f ms a picture".formatted((THREADS.getCurrentThreadCpuTime() - cpu) / 1e6 / (MixTest.FRAMES.size() - 1))));
 		STUCK.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(16).forEach(e -> System.out.println("LODTEST stuck " + e.getValue() + " times: " + e.getKey()));
 		System.out.println("LODTEST px " + name + ": " + ctx.computeOnClient(mc -> {
 			int n = MixTest.FRAMES.size() - 1;
@@ -168,6 +173,22 @@ final class PxTest {
 						}
 						System.out.printf("LODTEST px went %d on: sharp after %.1f s, everything after %.1f s%n", far, sharp, .2 + (System.nanoTime() - from) / 1e9);
 					}
+				}
+				if (System.getProperty("lodtest.part", "").equals("foliage")) for (int i = 0; i < 4; i++) {
+					int way = i % 3;
+					ctx.runOnClient(mc -> {
+						Config.INSTANCE.foliage = dev.seedhorizon.Foliage.Way.values()[way];
+						dev.seedhorizon.Foliage.counting = true;
+						dev.seedhorizon.Foliage.FACES.reset();
+						dev.seedhorizon.Foliage.ASKED.reset();
+						dev.seedhorizon.Foliage.LEFT.reset();
+						LodRenderer.levels = 0;
+						mc.levelExtractor.allChanged();
+					});
+					ctx.waitTicks(200);
+					say(ctx, spot + " foliage " + way, 60);
+					System.out.printf("LODTEST foliage way %d: %,d asked, %,d left out, %,d faces in all%n", way, dev.seedhorizon.Foliage.ASKED.sum(), dev.seedhorizon.Foliage.LEFT.sum(), dev.seedhorizon.Foliage.FACES.sum());
+					ctx.takeScreenshot("foliage-" + (n - 1) + "-" + i);
 				}
 				if (System.getProperty("lodtest.part", "").equals("near")) for (int land = 0; land < 2; land++) {
 					int levels = land == 0 ? 0 : -1;

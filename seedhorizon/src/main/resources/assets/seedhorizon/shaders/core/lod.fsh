@@ -76,13 +76,14 @@ void main() {
     if (r1.y >> 31 != 0u) {
         // Many faces in one: what the one here looks like stands in a table.
         bool turned = face == 1 || face == 3, upright = face != 2;
-        ivec2 cell = ivec2(1 << (info >> 3 & 7), 1 << (info >> 10 & 7)), cells = ivec2(reach) / cell;
+        // 64: all cells of a row look the same, 8192: all of a column. Then there is one of them in the table.
+        ivec2 cell = ivec2(1 << (info >> 3 & 7), 1 << (info >> 10 & 7)), cells = ivec2(reach) / cell, table = ivec2((info & 64) != 0 ? 1 : cells.x, (info & 8192) != 0 ? 1 : cells.y);
         vec2 on = vec2(turned ? 1.0 - across.x : across.x, upright ? across.y : 1.0 - across.y) * vec2(cells);
         ivec2 which = clamp(ivec2(floor(on)), ivec2(0), cells - 1);
         inner = clamp(on - vec2(which), 0.0, 1.0);
         if (turned) inner.x = 1.0 - inner.x;
         if (!upright) inner.y = 1.0 - inner.y;
-        uvec2 looks = texelFetch(Faces, number * 3 + int(r2.y) + which.y * cells.x + which.x).xy, picture = texelFetch(Faces, number * 3 + int(r2.x) + int(looks.y >> 25)).xy;
+        uvec2 looks = texelFetch(Faces, number * 3 + int(r2.y) + min(which.y, table.y - 1) * table.x + min(which.x, table.x - 1)).xy, picture = texelFetch(Faces, number * 3 + int(r2.x) + int(looks.y >> 25)).xy;
         r2 = uvec2(picture.x, looks.x);
         r1.y = looks.y & 33554431u;
         info = int(picture.y);

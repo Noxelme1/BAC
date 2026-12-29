@@ -65,6 +65,7 @@ public class SettingsScreen extends Screen {
 				cycle("fog", List.of(Config.Fog.values()), c.fog, v -> text("fog." + v.name().toLowerCase(Locale.ROOT)), v -> c.fog = v);
 				toggle("shade", c.shade, v -> c.shade = v);
 				toggle("leaves", c.leaves, v -> c.leaves = v);
+				cycle("foliage", List.of(Foliage.Way.values()), c.foliage, v -> text("foliage." + v.name().toLowerCase(Locale.ROOT)), v -> c.foliage = v);
 				cycle("smooth", List.of(Config.Smoothing.values()), c.smooth, v -> text("smooth." + v.name().toLowerCase(Locale.ROOT)), v -> c.smooth = v);
 				toggle("blocks", c.blocks, v -> c.blocks = v);
 				toggle("border_fade", c.borderFade, v -> c.borderFade = v);
@@ -77,6 +78,7 @@ public class SettingsScreen extends Screen {
 				toggle("auto", c.auto, v -> c.auto = v);
 				toggle("refine", c.refine, v -> c.refine = v);
 				toggle("force_vulkan", c.forceVulkan, v -> c.forceVulkan = v);
+				if (Config.DIRECT) toggle("direct_present", c.directPresent, v -> c.directPresent = v);
 			}
 			case "terrain" -> {
 				toggle("trees", c.trees, v -> c.trees = v);

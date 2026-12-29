@@ -1,6 +1,7 @@
 package dev.seedhorizon.compat;
 
 import dev.seedhorizon.Config;
+import dev.seedhorizon.Foliage;
 import dev.seedhorizon.SeedHorizon;
 import dev.seedhorizon.SettingsScreen;
 import java.util.List;
@@ -39,6 +40,7 @@ public final class SodiumMenu implements ConfigEntryPoint {
 				.addOption(choice("fog", Config.Fog.class, d.fog, v -> c.fog = v, () -> c.fog)), b.createOptionGroup()
 				.addOption(toggle("shade", d.shade, v -> c.shade = v, () -> c.shade))
 				.addOption(toggle("leaves", d.leaves, v -> c.leaves = v, () -> c.leaves))
+				.addOption(choice("foliage", Foliage.Way.class, d.foliage, v -> c.foliage = v, () -> c.foliage).setImpact(OptionImpact.MEDIUM))
 				.addOption(choice("smooth", Config.Smoothing.class, d.smooth, v -> c.smooth = v, () -> c.smooth).setImpact(OptionImpact.LOW))
 				.addOption(toggle("blocks", d.blocks, v -> c.blocks = v, () -> c.blocks))
 				.addOption(toggle("border_fade", d.borderFade, v -> c.borderFade = v, () -> c.borderFade)), b.createOptionGroup()
@@ -50,7 +52,8 @@ public final class SodiumMenu implements ConfigEntryPoint {
 					.setValueFormatter(SettingsScreen::threads).setBinding(v -> c.threads = v, () -> c.threads)), b.createOptionGroup()
 				.addOption(toggle("auto", d.auto, v -> c.auto = v, () -> c.auto))
 				.addOption(toggle("refine", d.refine, v -> c.refine = v, () -> c.refine))
-				.addOption(toggle("force_vulkan", d.forceVulkan, v -> c.forceVulkan = v, () -> c.forceVulkan).setFlags(OptionFlag.REQUIRES_GAME_RESTART))))
+				.addOption(toggle("force_vulkan", d.forceVulkan, v -> c.forceVulkan = v, () -> c.forceVulkan).setFlags(OptionFlag.REQUIRES_GAME_RESTART))
+				.addOption(toggle("direct_present", d.directPresent, v -> c.directPresent = v, () -> c.directPresent).setFlags(OptionFlag.REQUIRES_GAME_RESTART).setEnabled(Config.DIRECT))))
 			.addPage(page("terrain", b.createOptionGroup().setName(SettingsScreen.text("group.rebuilds"))
 				.addOption(toggle("trees", d.trees, v -> c.trees = v, () -> c.trees).setImpact(OptionImpact.MEDIUM))
 				.addOption(toggle("plants", d.plants, v -> c.plants = v, () -> c.plants).setImpact(OptionImpact.LOW))

@@ -248,10 +248,42 @@ public final class Mesher {
 		return m.mesh;
 	}
 
+	/**
+	 * Whether nobody could see a cell of a face, as something solid lies in front of it. From behind a face is never seen. Through leaves one can look from near,
+	 * so there it takes leaves behind it, too: the game has a face between the two as well. In the units of the positions, see compact.
+	 */
+	private boolean buried(int face, int plane, int s, int t, boolean leaves) {
+		int unit = step > BLOCK_UNITS ? 1 : step, x, z, y;
+		if (face == UP || face == DOWN) {
+			x = s / unit;
+			z = t / unit;
+			y = plane + mesh.base - (face == DOWN ? 1 : 0);
+		} else {
+			boolean alongZ = face == WEST || face == EAST;
+			int at = plane / unit - (face == WEST || face == NORTH ? 1 : 0);
+			x = alongZ ? at : s / unit;
+			z = alongZ ? s / unit : at;
+			y = t + mesh.base + TileData.terrace(step) - 1;
+		}
+		int i = idx(x, z);
+		if (massive(i, y)) return true;
+		if (!leaves || layers == 0 || step > 2 || !leaf(i, y)) return false;
+		int back = i - DX[face] - DZ[face] * W, below = y - DY[face];
+		return massive(back, below) || leaf(back, below);
+	}
+
+	/** Whether a column is solid at this height. One with caves in it does not count. */
+	private boolean massive(int i, int y) { return t.ground[i] != NONE && t.ground[i] > y && (t.hollow == null || t.hollow[i] == null); }
+
+	private boolean leaf(int i, int y) {
+		int l = Math.floorDiv(y, step) - bottom;
+		return l >= 0 && l < high[i] && (columns[i * words + (l >> 6)] >>> l & 1) != 0;
+	}
+
 	/** Sorts quads by side and part. */
 	private ByteBuffer finish(int[] parts) {
 		boolean joined = layout.joins() && parts.length > 6 * PARTS2 + 1 && !bucket.isEmpty();
-		if (joined) buf = Joiner.get().join(buf, bucket, step > BLOCK_UNITS ? 1 : step, TileData.terrace(step), run);
+		if (joined) buf = Joiner.get().join(buf, bucket, step > BLOCK_UNITS ? 1 : step, TileData.terrace(step), run, this::buried);
 		int size = layout.shared() ? layout.face() : 4 * stride, n = bucket.size();
 		if (n == 0) {
 			MemoryUtil.memFree(buf);
@@ -1106,7 +1138,11 @@ public final class Mesher {
 		if (y == NONE) return NONE;
 		// Floating islands (End) get a finite wall instead of one down to nowhere.
 		if (ny == NONE) ny = y - Math.max(6, step);
-		if (nx < 0 || nz < 0 || nx >= N || nz >= N) ny = Math.min(ny, y) - skirt;
+		if (nx < 0 || nz < 0 || nx >= N || nz >= N) {
+			ny = Math.min(ny, y) - skirt;
+			// On whole layers, so that all of them along the edge can become one face.
+			if (layout.joins()) ny = t.sea + Math.floorDiv(ny - t.sea, TileData.terrace(step)) * TileData.terrace(step);
+		}
 		return ny < y ? ny : NONE;
 	}
 

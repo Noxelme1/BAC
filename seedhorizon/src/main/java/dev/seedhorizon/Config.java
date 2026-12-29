@@ -24,6 +24,10 @@ public final class Config {
 	public boolean enabled = true;
 	/** Always start Minecraft with its Vulkan renderer. */
 	public boolean forceVulkan = true;
+	/** With Vulkan on Windows: hand the pictures to the screen by DirectX. */
+	public boolean directPresent = true;
+	/** Whether this version of the game knows how to do that. */
+	public static final boolean DIRECT = java.util.Arrays.stream(net.minecraft.client.Options.class.getMethods()).anyMatch(m -> m.getName().equals("preferDXGIPresent")) && net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.WINDOWS;
 	/** LOD view distance in chunks. */
 	public int distance = 1024;
 	/** How large a column of the distant land may be on screen, in pixels. */
@@ -57,6 +61,8 @@ public final class Config {
 	public boolean streams = true;
 	/** Open holes between leaves nearby, if the game does the same with its own. */
 	public boolean leaves = System.getProperty("lodtest.fullleaves") == null;
+	/** Which faces between the leaves of real trees are left out. */
+	public Foliage.Way foliage = Foliage.Way.HIDDEN;
 	/** Soft shadows where blocks meet, as far as the land is shown block by block. */
 	public boolean shade = true;
 	/** The distance dissolves where real chunks take its place, instead of vanishing at once. */

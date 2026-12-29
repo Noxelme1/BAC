@@ -3,7 +3,7 @@
   "package": "dev.seedhorizon.mixin",
   "plugin": "dev.seedhorizon.Parts",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CameraMixin", "MouseHandlerMixin", "FogRendererMixin", "OptionsMixin", "LevelRendererMixin", "DepthMixin", "LevelRendererEndMixin", "MinecraftMixin", "ClientLevelMixin", "ClientPacketListenerMixin", "LocalPlayerMixin", "PacketProcessorMixin", "PipelineCacheMixin", "VideoSettingsScreenMixin", "NetherPortalBlockMixin", "BlockStateMixin",
+  "client": ["CameraMixin", "MouseHandlerMixin", "FogRendererMixin", "OptionsMixin", "LevelRendererMixin", "DepthMixin", "LevelRendererEndMixin", "MinecraftMixin", "DirectPresentMixin", "FoliageMixin", "FabricFoliageMixin", "SodiumFoliageMixin", "ClientLevelMixin", "ClientPacketListenerMixin", "LocalPlayerMixin", "PacketProcessorMixin", "PipelineCacheMixin", "VideoSettingsScreenMixin", "NetherPortalBlockMixin", "BlockStateMixin",
 		"BulkSectionAccessMixin",
 		"CappedProcessorMixin", "EntityTypeMixin", "ChunkStatusTasksMixin", "StructureStartMixin", "ChunkGeneratorMixin", "JigsawPlacerMixin", "PaletteMixin", "StructureTemplateMixin", "StructureCheckMixin", "ServerChunkCacheMixin", "TreeFeatureMixin",
     "VulkanCommandEncoderMixin", "TreeContextMixin", "PlaceOnGroundMixin", "PaleMossDecoratorMixin", "PerlinNoiseMixin", "EndIslandMixin", "LerpSamplerMixin", "ShiftedNoiseMixin", "SmearedPerlinNoiseMixin", "IrisCameraUniformsMixin", "IrisTransformMixin", "IrisCacheMixin", "IrisSpirvMixin", "IrisDiscoverMixin",
