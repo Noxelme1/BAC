@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "BigAhhhChunks",
   "description": "Shows the land of a world far beyond the loaded chunks, made from its seed. On a server it tells players the seed.",
-  "license": "MIT",
+  "license": "LGPL-3.0-only",
   "environment": "*",
   "entrypoints": { "main": ["dev.seedhorizon.Start"], "client": ["dev.seedhorizon.SeedHorizon"], "sodium:config_api_user": ["dev.seedhorizon.compat.SodiumMenu"] },
   "mixins": ["seedhorizon.mixins.json"],
