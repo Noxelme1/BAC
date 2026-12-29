@@ -911,6 +911,13 @@ public final class SeedTerrain {
 	/** Compares the quick way to biomes with the game's in a few places. */
 	private boolean sameBiomes() {
 		var game = gen.getBiomeSource().createUncachedResolver(random);
+		// Some libraries of mods swap biomes in some places only, whatever the climate. Then the climate alone does not tell.
+		var c = random.createClimateSampler(context());
+		int swapped = 0;
+		for (int k = 0; k < 300; k++) {
+			int x = (int) (k * 0x9E3779B1L % 20000), z = (int) (k * 0x85EBCA77L % 20000), y = sea + (k & 31) >> 2;
+			if (climates.at(c.sample(x, y, z)) != game.getNoiseBiome(x, y, z) && ++swapped > 1) return false;
+		}
 		int wrong = 0, places = 24;
 		for (int k = 0; k < places; k++) {
 			int x = (int) (k * 0x9E3779B1L % 60000) & ~3, z = (int) (k * 0x85EBCA77L % 60000) & ~3, y = Math.max(sea, (int) estimate(x, z, 4, 1, 1)[0]);
