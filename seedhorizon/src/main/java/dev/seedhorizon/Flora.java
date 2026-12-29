@@ -108,6 +108,10 @@ final class Flora {
 		Area area(int x0, int z0);
 		/** The game's surface rules for a chunk, or null if a guess from the biome will do. */
 		default Skin skin(int cx, int cz) { return null; }
+		/** The open blocks of a chunk below its surface, by height above the lowest one, z and x; null if nobody knows. */
+		default java.util.BitSet open(int cx, int cz) { return null; }
+		/** What the land is made of. */
+		default BlockState rock() { return Blocks.STONE.defaultBlockState(); }
 		/** Every biome in a chunk, those of caves as well. */
 		Set<Holder<Biome>> all(int cx, int cz);
 	}
@@ -158,6 +162,13 @@ final class Flora {
 			var data = steps.get(s);
 			for (PlacedFeature f : data.features()) if (!wanted.contains(f) && !soil.contains(f) && strange(f)) trials.put(s << 20 | data.indexMapping().applyAsInt(f), new Trial(f));
 		}
+	}
+
+	/** By step << 20 | number: features that count the floors on their way down or start in the dark. For them the caves matter. */
+	private final java.util.concurrent.ConcurrentHashMap<Integer, Boolean> probing = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static boolean probes(PlacedFeature f) {
+		return f.placement().stream().anyMatch(m -> m instanceof net.minecraft.world.level.levelgen.placement.CountOnEveryLayerPlacement || m instanceof net.minecraft.world.level.levelgen.placement.EnvironmentScanPlacement);
 	}
 
 	/** Plants of mods: only trying shows whether they are trees or flowers. */
@@ -308,6 +319,17 @@ final class Flora {
 				out.plants.add(x, y, z, kinds[from.kind.getShort(i)]);
 			}
 		}
+		// Of two patches the one of the chunk itself wins, then the first.
+		for (int pass = 0; pass < 2; pass++) for (int cz = az1; cz >= az0; cz--) for (int cx = ax1; cx >= ax0; cx--) {
+			var from = grown.chunk(cx, cz).soil;
+			if (from == null) continue;
+			int dx = cx * 16 - x0, dz = cz * 16 - z0;
+			for (int i = 0; i < from.size(); i++) {
+				int p = from.pos.getInt(i), ix = Voxels.x(p), iz = Voxels.z(p), x = ix + dx, z = iz + dz, k = from.kind.getShort(i);
+				if ((ix >> 4 == 0 && iz >> 4 == 0) != (pass == 1) || x < 0 || z < 0 || x >= size || z >= size) continue;
+				out.soil().add(x, Voxels.y(p), z, out.soil.kindOf(from.looks.getShort(k), from.tints.getInt(k)));
+			}
+		}
 		return out;
 	}
 
@@ -388,6 +410,7 @@ final class Flora {
 				if (hopeless.contains(s << 20 | index)) continue;
 				random.setFeatureSeed(turns == null ? decoration : turns.plant(decoration, s, index), index, s);
 				int before = level.placed.size();
+				level.probed = exact && probing.computeIfAbsent(s << 20 | index, k -> probes(data.features().get(index)));
 				try {
 					placer.placeWithBiomeCheck(data.features().get(index), random, origin);
 					if (!trials.isEmpty()) judge(s << 20 | index, level, before);
@@ -402,6 +425,7 @@ final class Flora {
 				}
 			}
 		}
+		level.probed = false;
 		if (land && planter != null) {
 			snow(level, bx, bz);
 			level.stands = buildings == null ? List.of() : buildings.in(bx - 16, bz - 16, bx + 31, bz + 31, exact);
@@ -417,6 +441,7 @@ final class Flora {
 			int x = pos.getX() - bx, z = pos.getZ() - bz;
 			if (level.built != null && level.built.contains(level.placed.getLong(i))) continue;
 			boolean leaves = state.getBlock() instanceof LeavesBlock;
+			if (pos.getY() == level.ground(pos.getX(), pos.getZ()) - 1 && level.streams == null) soil(level, pos, x, z, out);
 			if (state.isAir()) continue;
 			if (land && !leaves && Plants.of(state) instanceof Plants.Kind plant) {
 				int y = pos.getY(), g = level.ground(pos.getX(), pos.getZ());
@@ -442,6 +467,29 @@ final class Flora {
 		if (level.built != null) out.house = House.Blocks.of(level.built, bx, bz, level::placedAt);
 		level.close();
 		return out;
+	}
+
+	/** Sand, moss or podzol that was laid into the ground, or a pond: what the highest block of the column is now. */
+	private void soil(Stage level, BlockPos p, int x, int z, Voxels out) {
+		if (x < -16 || z < -16 || x > 31 || z > 31) return;
+		int wx = p.getX(), wz = p.getZ(), top = p.getY(), low = Math.max(world.getMinY() + 1, top - 12), y = top;
+		var at = new BlockPos.MutableBlockPos();
+		while (y > low && level.getBlockState(at.set(wx, y, wz)).isAir()) y--;
+		int wet = TileData.NONE;
+		var s = level.getBlockState(at.set(wx, y, wz));
+		if (s.is(Blocks.LAVA)) wet = y + 1;
+		else if (s.is(Blocks.WATER)) {
+			wet = y + 1;
+			while (y > low && level.getBlockState(at.set(wx, y, wz)).is(Blocks.WATER)) y--;
+			s = level.getBlockState(at.set(wx, y, wz));
+		}
+		if (y == low || !s.is(Blocks.LAVA) && !SOLID.test(s)) return;
+		if (y == top) {
+			// The dirt below a trunk is not to be seen.
+			if (level.placedAt(wx, top + 1, wz) instanceof BlockState above && SOLID.test(above) && !(above.getBlock() instanceof LeavesBlock)) return;
+			if (cover(level.at(wx, wz), wx, wz, null, level.near) instanceof BlockState was && was.is(s.getBlock())) return;
+		}
+		out.soil().add(x, y, z, out.soil.kindOf(Looks.of(s.getBlock()).index(), wet));
 	}
 
 	/** Features of mods that cut streams into finished land, by the name of their kind. */
@@ -776,18 +824,20 @@ final class Flora {
 		return false;
 	}
 
-	/** Whether trees and patches of sand may meet in a chunk: it has dry land, and not only that. */
+	/** Whether trees and patches of sand may meet in a chunk, as it has dry land and not only that, or patches show through shallow water. */
 	private boolean shore(Set<Holder<Biome>> biomes, int bx, int bz) {
 		boolean trees = false, land = false, water = false;
 		for (var b : biomes) trees |= plan(b).trees;
-		if (!trees) return false;
+		boolean clear = exact && meadows && hasWater, shallow = false;
+		if (!trees && !clear) return false;
 		var near = new Reader();
 		for (int z = -8; z < 24; z += 2) for (int x = -8; x < 24; x += 2) {
 			int g = near.at(bx + x, bz + z).ground[(bz + z & 63) * AREA + (bx + x & 63)];
 			land |= g >= sea;
 			water |= g < sea;
+			shallow |= g < sea && g > sea - 24;
 		}
-		return land && (water || !hasWater);
+		return clear && shallow || trees && land && (water || !hasWater);
 	}
 
 	Holder<Biome> biomeAt(int x, int z) {
@@ -893,6 +943,22 @@ final class Flora {
 		/** Blocks of structures, or null. */
 		LongOpenHashSet built;
 		boolean building;
+		/** Whether blocks below the ground have to be right. */
+		boolean probed;
+		private final java.util.BitSet[] open = new java.util.BitSet[9];
+
+		/** Whether there is a cave, or nothing at all below an island. */
+		private boolean open(int x, int y, int z) {
+			if (y < minY || column(x, z) < 0) return y < minY;
+			int k = (z - z0 >> 4) * 3 + (x - x0 >> 4);
+			var o = open[k];
+			if (o == null) {
+				o = source.open(x >> 4, z >> 4);
+				open[k] = o = o == null ? new java.util.BitSet(0) : o;
+			}
+			return o.get(((y - minY) * 16 + (z & 15)) * 16 + (x & 15));
+		}
+
 		/** Knows the caves below the ground, or null. */
 		Air caves;
 
@@ -950,7 +1016,11 @@ final class Flora {
 			if (y >= g) return hasWater && y < pond(x, z) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
 			if (caves != null && caves.at(x, y, z)) return Blocks.AIR.defaultBlockState();
 			if (y == g - 1 && stream(x, z) instanceof Cut c) return c.top[(z & 15) * 16 + (x & 15)];
-			if (y < g - 4) return Blocks.STONE.defaultBlockState();
+			if (probed) {
+				if (open(x, y, z)) return Blocks.AIR.defaultBlockState();
+				if (y < g - 1 && open(x, y + 1, z) && source.skin(x >> 4, z >> 4) instanceof Skin skin) return skin.top(near.getBiome(x, y, z), x, y + 1, z, Integer.MIN_VALUE, 0, 0);
+			}
+			if (y < g - 4) return source.rock();
 			if (y == g - 1 && cover(x, g, z) instanceof BlockState c) return c;
 			Block top = at(x, z).styles[(z & 63) / 4 * 16 + (x & 63) / 4].top();
 			if (hasWater && g < pond(x, z)) top = top == Blocks.MUD ? top : Blocks.DIRT;

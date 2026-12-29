@@ -167,6 +167,12 @@ public final class SeedTerrain {
 			@Override public Flora.Area area(int x, int z) { return SeedTerrain.this.area(x, z, true); }
 			@Override public Set<Holder<Biome>> all(int cx, int cz) { return SeedTerrain.this.all(cx, cz); }
 			@Override public Skin skin(int cx, int cz) { return SeedTerrain.this.skin(skins, rules, cx, cz); }
+			@Override public java.util.BitSet open(int cx, int cz) {
+				if (density == null) return null;
+				hollows.thin(600);
+				return hollows.get(cx, cz);
+			}
+			@Override public BlockState rock() { return filler; }
 		}, sea, hasWater);
 		far = new Flora(level, gen, new Flora.Ground() {
 			@Override public Flora.Area area(int x, int z) { return SeedTerrain.this.area(x, z, false); }
@@ -214,6 +220,7 @@ public final class SeedTerrain {
 		quick.clear();
 		caves.clear();
 		tunnels.clear();
+		hollows.clear();
 	}
 
 	/** Structures in the dark, or null if there are none. Only worked out once somebody is below the ground. */
@@ -533,6 +540,20 @@ public final class SeedTerrain {
 			var s = last.computeSubstance(x, y, z, d);
 			return s == null ? Caves.ROCK : s.isAir() ? Caves.AIR : s.is(Blocks.WATER) ? Caves.WATER : s.is(Blocks.LAVA) ? Caves.LAVA : Caves.ROCK;
 		}
+	}
+
+	private final Shared<java.util.BitSet> hollows = new Shared<>(k -> hollow((int) (k >> 32) * 16, (int) k * 16));
+
+	/** Every block of a chunk that is not rock, by height above minY, z and x. */
+	private java.util.BitSet hollow(int x0, int z0) {
+		var volume = new DensityVolume(16, height, 16, x0, minY, z0, 1, 1, 1);
+		var out = carved(x0, z0, 16, minY + 1, minY + height - 8);
+		if (out == null) out = new java.util.BitSet(256 * height);
+		else out = (java.util.BitSet) out.clone();
+		var buf = sampled(random.getSampler(density), volume);
+		for (int y = 0; y < height; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) if (!(buf.get(volume.indexUnchecked(x, y, z)) > 0)) out.set((y * 16 + z) * 16 + x);
+		buf.close();
+		return out;
 	}
 
 	private Caves dig(int ax, int az, boolean deep) {
@@ -1149,6 +1170,7 @@ public final class SeedTerrain {
 		caves.rest();
 		tunnels.rest();
 		carvings.rest();
+		hollows.rest();
 	}
 
 	String sizes() { return "near: " + near.sizes() + "; far: " + far.sizes() + "; bare: " + bare.sizes() + "; caves " + caves.size() + " tunnels " + tunnels.size() + " canopies " + canopies.size() + " quick " + quick.size() + " carvings " + carvings.size(); }
@@ -1334,7 +1356,10 @@ public final class SeedTerrain {
 		if (t.hollow != null && !deep) beyond(t, style, ox, oz, step);
 		clock = Cost.SURFACE.since(clock);
 		if (withTrees) {
-			if (exact && !draft) t.trees = flora.collect(x0 - step, z0 - step, W * step, step <= Plants.STEP);
+			if (exact && !draft) {
+				t.trees = flora.collect(x0 - step, z0 - step, W * step, step <= Plants.STEP);
+				soil(t, style, step, half, ox, oz);
+			}
 			else {
 				boolean real = !draft && !rushed && step <= CANOPY_STEP;
 				var groves = real ? null : groves(t, style, step, ox, oz, learn && !draft && !rushed);
@@ -1349,6 +1374,27 @@ public final class SeedTerrain {
 			Cost.HOUSES.since(clock);
 		}
 		return t;
+	}
+
+	/** Lays patches and ponds into the ground. */
+	private void soil(TileData t, Surface.Style[] style, int step, int half, int ox, int oz) {
+		var all = t.trees.soil;
+		if (all == null) return;
+		for (int k = 0; k < all.size(); k++) {
+			int p = all.pos.getInt(k), x = Voxels.x(p) - half, z = Voxels.z(p) - half, y = Voxels.y(p) + 1, kind = all.kind.getShort(k), wet = all.tints.getInt(kind);
+			if ((x | z) < 0 || x % step != 0 || z % step != 0) continue;
+			int i = z / step * W + x / step, g = t.ground[i];
+			if (g == NONE || style[i] == null || y > g || y < g - 12 || y < g && wet == NONE && y < g - 5) continue;
+			var block = Looks.get(all.looks.getShort(kind)).state().getBlock();
+			int level = wet != NONE && block != Blocks.LAVA ? wet : t.water[i];
+			t.ground[i] = (short) y;
+			t.water[i] = NONE;
+			surface(t, i, style[i], block, null, ox + x, y, oz + z, 0, 0, step, level);
+			if (block != Blocks.LAVA) continue;
+			if (t.light == null) java.util.Arrays.fill(t.light = new byte[W * W], (byte) 0xF0);
+			t.light[i] = (byte) 0xFF;
+		}
+		t.trees.soil = null;
 	}
 
 	/** Adds water that stands in holes above the sea. */

@@ -120,6 +120,8 @@ final class TerrainTest {
 		Map<String, Integer> missing = new TreeMap<>(), extra = new TreeMap<>(), other = new TreeMap<>();
 		int same = 0, real = 0, ours = 0, chunks = 0;
 		var worst = new StringBuilder();
+		int[] grounds = new int[3];
+		Map<String, Integer> soil = new TreeMap<>();
 		long time = 0;
 		for (int k = 0; k < spots * 3 && chunks < spots; k++) {
 			int cx = (int) (k * 0x9E3779B1L % 2000), cz = (int) (k * 0x85EBCA77L % 2000);
@@ -146,12 +148,30 @@ final class TerrainTest {
 				else (m == null ? missing : other).merge(name(b.getBlock()) + "/" + biome, 1, Integer::sum);
 			}
 			for (var e : mine.values()) extra.merge(name(e) + "/" + biome, 1, Integer::sum);
+			// What the ground looks like once everything has grown, with and without the patches in it.
+			for (int w = 0; w < 2; w++) {
+				var d = w == 0 ? null : t.tile(cx >> 2 << 6, cz >> 2 << 6, 1, true);
+				if (d == null) d = t.tile(cx >> 2 << 6, cz >> 2 << 6, 1, false);
+				for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+					int i = TileData.idx((cx & 3) * 16 + x, (cz & 3) * 16 + z), g = d.ground[i];
+					if (g == TileData.NONE) continue;
+					var b = c.getBlockState(pos.set(cx * 16 + x, g - 1, cz * 16 + z));
+					var above = c.getBlockState(pos.set(cx * 16 + x, g, cz * 16 + z));
+					if (wood(above)) continue;
+					if (w == 0) grounds[2]++;
+					String is = name(b.getBlock()), shown = name(Looks.get(d.topLook[i]).state().getBlock());
+					if (is.equals(shown) || shown.equals("snow")) continue;
+					grounds[w]++;
+					if (w == 1) soil.merge(is + " as " + shown + (is.equals("air") ? "@" + cx + "," + cz + " y" + g / 8 * 8 : ""), 1, Integer::sum);
+				}
+			}
 			if (n > 60 && mine.size() + n - (same - before) > n / 5) worst.append(' ').append(dim).append(':').append(cx).append(',').append(cz).append('(').append(biome).append(' ').append(100 * (same - before) / n).append("%)");
 			real += n;
 			ours += mine.size();
 			if (n + mine.size() > 0) chunks++;
 		}
 		System.out.printf("LODTEST terrain %s trees: %d chunks, real blocks %d, same %.1f%%, too many %.1f%%, %.0f ms a chunk; missing %s; too many %s; other kind %s%n", dim, chunks, real, 100. * same / Math.max(1, real), 100. * ours / Math.max(1, real), time / 1e6 / Math.max(1, chunks), most(missing), most(extra), most(other));
+		System.out.printf("LODTEST terrain %s soil: other block on the ground of finished chunks %.2f%%, without patches %.2f%%; %s%n", dim, 100. * grounds[1] / Math.max(1, grounds[2]), 100. * grounds[0] / Math.max(1, grounds[2]), most(soil));
 		if (!worst.isEmpty()) System.out.println("LODTEST terrain " + dim + " worst chunks:" + worst);
 	}
 

@@ -31,6 +31,7 @@ public final class Voxels {
 		v.looks.addAll(looks);
 		v.tints.addAll(tints);
 		if (plants != null) v.plants = plants.packed();
+		if (soil != null) v.soil = soil.packed();
 		return v;
 	}
 
@@ -38,7 +39,7 @@ public final class Voxels {
 		for (var l : new it.unimi.dsi.fastutil.ints.IntArrayList[]{pos, tints}) l.clear();
 		kind.clear();
 		looks.clear();
-		plants = null;
+		plants = soil = null;
 	}
 
 	public static int pack(int x, int y, int z) { return x + 64 | z + 64 << 10 | y + 2048 << 20; }
@@ -50,6 +51,11 @@ public final class Voxels {
 	Voxels plants;
 
 	Voxels plants() { return plants == null ? plants = new Voxels() : plants; }
+
+	/** Ground that patches and ponds have changed: the block that lies there now. Its tint is the top of the water or lava above, or NONE. Null for none. */
+	Voxels soil;
+
+	Voxels soil() { return soil == null ? soil = new Voxels() : soil; }
 
 	/** Set for a chunk in which a structure stands; not part of the list. */
 	House.Blocks house;

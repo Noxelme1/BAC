@@ -277,3 +277,12 @@ PER['LodRenderer.java'] = [
 	(R(r'\t\tstatic boolean fits\(LodManager now, CameraRenderState camera, long time\) \{.*?(?=\t\tstatic void drop\(\) \{)', re.S), '\t\tstatic float wider(CameraRenderState camera) { return 1; }\n\n\t\tstatic void keep(LodManager from, CameraRenderState camera, long time, int longest) {}\n\n'),
 	('\t\tprivate static MappableRingBuffer commands;\n', ''),
 ] + PER['LodRenderer.java']
+
+# Plants of mods. Nested features have no name here, so the one of the whole placement counts.
+PER['Flora.java'] += [
+	(R(r'\t\treturn f\.getFeatures\(\)\.anyMatch\(h -> !h\.value\(\)\.getClass\(\).*?;\n', re.S), '''\t\tboolean own = f.feature().unwrapKey().map(k -> !k.identifier().getNamespace().equals("minecraft")).orElse(true);
+		return f.getFeatures().anyMatch(h -> !h.feature().getClass().getName().startsWith("net.minecraft.") || own && !small(h.feature()));
+'''),
+	('boolean small(Feature f)', 'boolean small(Feature<?> f)'),
+	('skin.top(near.getBiome(x, y, z), x, y + 1, z,', 'skin.top(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
+]
