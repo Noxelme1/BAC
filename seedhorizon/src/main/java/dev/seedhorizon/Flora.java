@@ -60,10 +60,18 @@ import net.minecraft.world.level.levelgen.feature.ChorusPlantFeature;
 import net.minecraft.world.level.levelgen.feature.DiskFeature;
 import net.minecraft.world.level.levelgen.feature.EndIslandFeature;
 import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.GeodeFeature;
 import net.minecraft.world.level.levelgen.feature.IcebergFeature;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
+import net.minecraft.world.level.levelgen.feature.MultifaceGrowthFeature;
+import net.minecraft.world.level.levelgen.feature.NoOpFeature;
+import net.minecraft.world.level.levelgen.feature.OreFeature;
+import net.minecraft.world.level.levelgen.feature.ScatteredOreFeature;
+import net.minecraft.world.level.levelgen.feature.SimpleBlockFeature;
 import net.minecraft.world.level.levelgen.feature.SpikeFeature;
+import net.minecraft.world.level.levelgen.feature.SpringFeature;
 import net.minecraft.world.level.levelgen.feature.TreeFeature;
+import net.minecraft.world.level.levelgen.feature.VinesFeature;
 import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.HeightmapPlacement;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
@@ -110,7 +118,7 @@ final class Flora {
 	private final int sea;
 	private final boolean hasWater;
 	private final List<FeatureSorter.StepFeatureData> steps;
-	private final Set<PlacedFeature> wanted = Collections.newSetFromMap(new IdentityHashMap<>());
+	private final Set<PlacedFeature> wanted = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 	/** Sand at shores, ponds and the like, which keep trees away. */
 	private final Set<PlacedFeature> soil = Collections.newSetFromMap(new IdentityHashMap<>());
 	/** Villages and the like; null for none. */
@@ -146,6 +154,53 @@ final class Flora {
 		if (turning) for (var s : world.registries().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)) houseKinds[s.step().ordinal()]++;
 		for (var s : steps) for (PlacedFeature f : s.features()) if (f.getFeatures().anyMatch(h -> tall(h.value()))) wanted.add(f);
 		else if (f.getFeatures().anyMatch(h -> h.value() instanceof DiskFeature || h.value() instanceof LakeFeature)) soil.add(f);
+		for (int s = 0; s < steps.size(); s++) {
+			var data = steps.get(s);
+			for (PlacedFeature f : data.features()) if (!wanted.contains(f) && !soil.contains(f) && strange(f)) trials.put(s << 20 | data.indexMapping().applyAsInt(f), new Trial(f));
+		}
+	}
+
+	/** Plants of mods: only trying shows whether they are trees or flowers. */
+	private final java.util.concurrent.ConcurrentHashMap<Integer, Trial> trials = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static final class Trial {
+		final PlacedFeature feature;
+		int runs, grown;
+
+		Trial(PlacedFeature feature) { this.feature = feature; }
+	}
+
+	/** Plants of mods, and the game's own kinds as mods arrange them: a tree may be hidden in a patch, a sequence or a structure file. */
+	private static boolean strange(PlacedFeature f) {
+		return f.getFeatures().anyMatch(h -> !h.value().getClass().getName().startsWith("net.minecraft.")
+			|| !small(h.value()) && h.unwrapKey().map(k -> !k.identifier().getNamespace().equals("minecraft")).orElse(true));
+	}
+
+	private static boolean small(Feature f) {
+		return f instanceof SimpleBlockFeature || f instanceof OreFeature || f instanceof ScatteredOreFeature || f instanceof SpringFeature || f instanceof VinesFeature || f instanceof MultifaceGrowthFeature || f instanceof GeodeFeature || f instanceof NoOpFeature;
+	}
+
+	/** Looks at what such a plant has placed. What puts solid blocks on the ground counts as a tree from then on; what only ever set grass, or nothing at all, no longer. */
+	private void judge(int key, Stage level, int from) {
+		var t = trials.get(key);
+		if (t == null) return;
+		boolean solid = false, any = false;
+		for (int i = from; i < level.placed.size() && !solid; i++) {
+			long p = level.placed.getLong(i);
+			int x = BlockPos.getX(p), y = BlockPos.getY(p), z = BlockPos.getZ(p);
+			if (y < level.ground(x, z)) continue;
+			any = true;
+			var s = level.placedAt(x, y, z);
+			solid = SOLID.test(s) || s.getBlock() instanceof LeavesBlock;
+		}
+		synchronized (t) {
+			t.runs++;
+			if (any) t.grown++;
+			if (!solid && t.grown < 48 && t.runs < 1500) return;
+		}
+		if (trials.remove(key) == null) return;
+		if (solid) wanted.add(t.feature);
+		plans.clear();
 	}
 
 	/** Features that can be seen from far away. */
@@ -284,6 +339,16 @@ final class Flora {
 	private static final ThreadLocal<Voxels> GROWN = ThreadLocal.withInitial(Voxels::new);
 
 	private Voxels grow(int cx, int cz, boolean wet) {
+		boolean was = Preview.PLANTING.get();
+		Preview.PLANTING.set(true);
+		try {
+			return planted(cx, cz, wet);
+		} finally {
+			Preview.PLANTING.set(was);
+		}
+	}
+
+	private Voxels planted(int cx, int cz, boolean wet) {
 		var streams = wet ? cutsAround(cx, cz) : null;
 		if (wet && streams == null) return chunk(cx, cz);
 		int bx = cx * 16, bz = cz * 16;
@@ -322,14 +387,18 @@ final class Flora {
 			for (int index : order) {
 				if (hopeless.contains(s << 20 | index)) continue;
 				random.setFeatureSeed(turns == null ? decoration : turns.plant(decoration, s, index), index, s);
+				int before = level.placed.size();
 				try {
 					placer.placeWithBiomeCheck(data.features().get(index), random, origin);
+					if (!trials.isEmpty()) judge(s << 20 | index, level, before);
+					if (FixedRegion.trace != null) FixedRegion.trace.look(false, cx, cz, "step " + s + " " + data.features().get(index).feature().unwrapKey().map(k -> k.identifier().toString()).orElse("?") + " placed " + (level.placed.size() - before));
 				} catch (RuntimeException e) {
 					// A modded feature may want more than a surface. Its plants are missing then, nothing else.
 					if (!warned && world.level() != null) SeedHorizon.LOG.warn("Cannot preview feature {} of step {}", index, s, e);
 					warned = true;
-					// A tag that is not known here will not be next time. Corals want one.
-					if (e instanceof IllegalStateException) hopeless.add(s << 20 | index);
+					// A tag that is not known here will not be next time. Corals want one. And a feature that insists on the game's own kind of world gets none.
+					if (e instanceof IllegalStateException || e instanceof ClassCastException) hopeless.add(s << 20 | index);
+					if (failed != null) failed.merge(data.features().get(index).feature().value().getClass().getSimpleName() + ": " + String.valueOf(e).replaceAll("\\(.*", ""), 1, Integer::sum);
 				}
 			}
 		}
@@ -482,6 +551,9 @@ final class Flora {
 	/** Step << 20 | number of features that can never be shown. */
 	private final java.util.Set<Integer> hopeless = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+	/** For tests: features that could not be shown and why, or null. */
+	static java.util.Map<String, Integer> failed;
+
 	/** For tests: what plants cost. */
 	private static final boolean BARE = Boolean.getBoolean("lodtest.bareland");
 
@@ -530,6 +602,8 @@ final class Flora {
 		var sites = dark.in(bx, bz, bx + 15, bz + 15, true);
 		if (sites.isEmpty()) return null;
 		var level = new Stage(bx - 16, bz - 16);
+		boolean was = Preview.PLANTING.get();
+		Preview.PLANTING.set(true);
 		try {
 			level.caves = caves;
 			var random = new WorldgenRandom(new XoroshiroRandomSource(0));
@@ -542,6 +616,7 @@ final class Flora {
 			}
 			return House.Blocks.of(level.built, bx, bz, level::placedAt);
 		} finally {
+			Preview.PLANTING.set(was);
 			level.close();
 		}
 	}
@@ -660,7 +735,7 @@ final class Flora {
 			var index = steps.get(s).indexMapping();
 			// Flowers set before the trees matter as well: they decide where leaf litter fits, and that shifts all later random numbers.
 			int last = -1;
-			for (var f : lists.get(s)) if (wanted.contains(f.value())) last = Math.max(last, index.applyAsInt(f.value()));
+			for (var f : lists.get(s)) if (wanted.contains(f.value()) || trials.containsKey(s << 20 | index.applyAsInt(f.value()))) last = Math.max(last, index.applyAsInt(f.value()));
 			trees |= last >= 0;
 			lasts[s] = last;
 			var a = new IntOpenHashSet();
@@ -668,8 +743,9 @@ final class Flora {
 			for (var f : lists.get(s)) {
 				int i = index.applyAsInt(f.value());
 				if (!Config.INSTANCE.waterFeatures && watery(f)) continue;
-				if (soil.contains(f.value())) b.add(i);
-				else if ((wanted.contains(f.value()) || f.value().placement().stream().anyMatch(m -> m instanceof HeightmapPlacement))) a.add(i);
+				// The game's own patches only lie at the water. Those of mods lie anywhere, and trees do not grow on all of them.
+				if (soil.contains(f.value()) && (i > last || f.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))) b.add(i);
+				else if ((wanted.contains(f.value()) || soil.contains(f.value()) || trials.containsKey(s << 20 | i) || f.value().placement().stream().anyMatch(m -> m instanceof HeightmapPlacement))) a.add(i);
 			}
 			plants[s] = a.toIntArray();
 			patches[s] = b.toIntArray();
@@ -811,7 +887,7 @@ final class Flora {
 		private final Reader reader = new Reader();
 		private final BiomeManager near = reader.biomes;
 		private final java.util.ArrayDeque<BlockState[]> spare = SPARE.get();
-		private ChunkAccess scratch;
+		private final Slate[] slates = new Slate[9];
 		/** Structures a mod may ask for. */
 		List<Buildings.Site> stands = List.of();
 		/** Blocks of structures, or null. */
@@ -958,16 +1034,53 @@ final class Flora {
 		@Override public LevelData getLevelData() { return world.level().getLevelData(); }
 		@Override public DifficultyInstance getCurrentDifficultyAt(BlockPos p) { return new DifficultyInstance(net.minecraft.world.Difficulty.NORMAL, 0, 0, 0); }
 		@Override public MinecraftServer getServer() { return world.level().getServer(); }
-		@Override public ChunkSource getChunkSource() { throw no(); }
-		/** Features only leave notes for later stages in it, so one scratch chunk does for all positions. */
+		/** Hands out the stand-in chunks. With the real one a mod would make the game create the land itself. */
+		@Override public ChunkSource getChunkSource() {
+			return new ChunkSource() {
+				@Override public ChunkAccess getChunk(int x, int z, ChunkStatus s, boolean load) { return Stage.this.getChunk(x, z, s, load); }
+				@Override public void tick(java.util.function.BooleanSupplier time, boolean chunks) {}
+				@Override public String gatherStats() { return ""; }
+				@Override public int getLoadedChunksCount() { return 0; }
+				@Override public LevelLightEngine getLightEngine() { return Stage.this.getLightEngine(); }
+				@Override public BlockGetter getLevel() { return Stage.this; }
+			};
+		}
 		@Override public ChunkAccess getChunk(int x, int z, ChunkStatus s, boolean load) {
 			if (!stands.isEmpty()) {
-				var c = new ProtoChunk(new ChunkPos(x, z), UpgradeData.EMPTY, world, palettes, null);
+				var c = new Slate(x, z);
 				for (var a : stands) if (a.meets(x * 16, z * 16, x * 16 + 15, z * 16 + 15)) c.addReferenceForStructure(a.structure, a.start.getChunkPos().pack());
 				return c;
 			}
-			if (scratch == null) scratch = new ProtoChunk(new ChunkPos(x, z), UpgradeData.EMPTY, world, palettes, null);
-			return scratch;
+			int k = column(x << 4, z << 4) < 0 ? -1 : (z - (z0 >> 4)) * 3 + x - (x0 >> 4);
+			if (k < 0) return new Slate(x, z);
+			return slates[k] == null ? slates[k] = new Slate(x, z) : slates[k];
+		}
+
+		/** Some features of mods read and write a chunk instead of the world. */
+		private final class Slate extends ProtoChunk {
+			final int x, z;
+
+			Slate(int x, int z) {
+				super(new ChunkPos(x, z), UpgradeData.EMPTY, world, palettes, null);
+				this.x = x;
+				this.z = z;
+			}
+
+			private BlockPos at(BlockPos p) { return new BlockPos(x << 4 | p.getX() & 15, p.getY(), z << 4 | p.getZ() & 15); }
+
+			@Override public BlockState getBlockState(BlockPos p) { return Stage.this.getBlockState(at(p)); }
+			@Override public FluidState getFluidState(BlockPos p) { return Stage.this.getFluidState(at(p)); }
+			@Override public BlockState setBlockState(BlockPos p, BlockState s, int flags) {
+				var q = at(p);
+				var old = Stage.this.getBlockState(q);
+				Stage.this.setBlock(q, s, flags, 0);
+				return old;
+			}
+			@Override public int getHeight(Heightmap.Types type, int x, int z) { return Stage.this.getHeight(type, this.x << 4 | x & 15, this.z << 4 | z & 15) - 1; }
+			@Override public boolean hasPrimedHeightmap(Heightmap.Types type) { return true; }
+			// One of these is what the version of the game asks.
+			public Holder<Biome> getNoiseBiome(int x, int y, int z) { return Stage.this.getNoiseBiome(this.x << 2 | x & 3, y, this.z << 2 | z & 3); }
+			public Holder<Biome> getBiome(int x, int y, int z) { return getNoiseBiome(x, y, z); }
 		}
 		@Override public LevelLightEngine getLightEngine() { throw no(); }
 		@Override public WorldBorder getWorldBorder() { return world.level().getWorldBorder(); }

@@ -8,6 +8,9 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 
 /** Marks stand-in worlds whose blocks are only looked at from afar, so the game may skip finishing touches. */
 public interface Preview {
+	/** Whether this thread is planting. Mods must not reach the real world from there, see ServerChunkCacheMixin. */
+	ThreadLocal<Boolean> PLANTING = ThreadLocal.withInitial(() -> false);
+
 	ChunkGenerator generator();
 
 	/** Whether this can be the highest solid block of its column, leaves aside. */

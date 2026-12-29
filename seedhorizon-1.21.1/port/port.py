@@ -1,7 +1,7 @@
 """Makes the 1.21.1 version of the files that both versions share, from the ones of the main version."""
 import re, sys, os, json
 # Made from a finished state of the main version, not from what is being worked on.
-MAIN = '../seedhorizon/build/steps/57-ports-base/src/main/'
+MAIN = '../seedhorizon/build/steps/58-ports-base/src/main/'
 SRC = MAIN + 'java/dev/seedhorizon/'
 OUT = 'src/shared/java/dev/seedhorizon/'
 from rules import FILES, COMMON, PER

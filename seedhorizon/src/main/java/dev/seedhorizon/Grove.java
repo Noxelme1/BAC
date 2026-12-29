@@ -93,11 +93,21 @@ final class Grove {
 	boolean put(TileData t, int i, int cell, long h, boolean wet) {
 		var from = cells[(cell == 8 ? 0 : 2) + (wet ? 1 : 0)];
 		if (from.n == 0) return false;
-		int k = (int) ((h >>> 1) % from.n), m = from.more[k];
-		// Four times the area with one tree instead of four, but one that is twice as wide.
-		if (cell > 16 && Canopy.trunk(m)) m = m & ~1023 | Math.min(30, Canopy.trunkX(m) * 2) | Math.min(30, Canopy.trunkZ(m) * 2) << 5;
+		int k = (int) ((h >>> 1) % from.n);
 		t.crown[i] = from.box[k];
-		t.crownMore[i] = m;
+		t.crownMore[i] = from.more[k];
+		if (cell > 16) {
+			// One tree stands for those of four cells and covers as much as they do: gaps are never as wide as this.
+			int area = 0;
+			for (int c = 0, o = k; c < 4; c++, o = (int) ((h >>> 9 + c * 11) % from.n)) {
+				if (from.box[o] == 0) continue;
+				area += Canopy.width(from.box[o]) * Canopy.depth(from.box[o]);
+				if (from.box[k] == 0) k = o;
+			}
+			int w = Math.clamp(Math.round(Math.sqrt(area / 4.)), 0, 16);
+			t.crown[i] = w == 0 ? 0 : Canopy.box(Canopy.high(from.box[k]) + Canopy.peak(from.more[k]) / 2 & 255, w, w, 0, 0) | Canopy.foot(from.box[k]) << 26;
+			t.crownMore[i] = 31 | 31 << 5;
+		}
 		t.crownTint[i] = from.tint[k] & 0xFFFFFF;
 		t.crownLook[i] = from.look[k];
 		return true;

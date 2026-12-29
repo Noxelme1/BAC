@@ -139,11 +139,12 @@ public final class TileData {
 		for (int i = 0; i < crown.length; i++) {
 			if (crown[i] == 0 || ground[i] == NONE || water[i] != NONE) continue;
 			var look = Looks.get(crownLook[i]);
-			// A single tree in the open does not turn all of the ground around it into leaves.
-			float part = Canopy.width(crown[i]) * Canopy.depth(crown[i]) / 256f;
+			// A single tree in the open does not turn all of the ground around it into leaves, and a wood has gaps. In a few tones, so that faces can still be joined.
+			float part = Math.round(Canopy.width(crown[i]) * Canopy.depth(crown[i]) / 32f) / 8f;
+			int bare = topColor[i];
 			if (part < .5f) {
 				int leaf = Looks.mul(look.topColor(), crownTint[i] & 0xFFFFFF);
-				topColor[i] = Looks.mix(topColor[i], leaf, part);
+				topColor[i] = Looks.mix(bare, leaf, part);
 				sideColor[i] = Looks.mix(sideColor[i], leaf, part);
 				continue;
 			}
@@ -152,7 +153,9 @@ public final class TileData {
 			sideLook[i] = topLook[i] = snow ? white : crownLook[i];
 			int leaf = Looks.mul(look.topColor(), crownTint[i] & 0xFFFFFF);
 			// Between snowy trees one sees their dark sides.
-			sideColor[i] = topColor[i] = snow ? Looks.mix(Looks.get(white).topColor(), leaf, .35f) : leaf;
+			int all = snow ? Looks.mix(Looks.get(white).topColor(), leaf, .35f) : leaf;
+			topColor[i] = Looks.mix(bare, all, part);
+			sideColor[i] = all;
 		}
 		crown = null;
 	}
@@ -166,6 +169,9 @@ public final class TileData {
 		return Math.min(1, .96f * (k + (1 - b * b * b * b - k) * more) + .03f);
 	}
 
+	/** How deep the water was that is solid now. Next to it one may still see down to the bottom, so the edges of the tile have to go down as far. */
+	int deepest;
+
 	/** From afar the bottom of a lake is only a tone in the colour of the water, so both become one surface. */
 	void solidWater() {
 		short wet = Looks.of(net.minecraft.world.level.block.Blocks.WATER).index(), ice = Looks.of(net.minecraft.world.level.block.Blocks.ICE).index();
@@ -178,6 +184,7 @@ public final class TileData {
 				water[i] = NONE;
 				continue;
 			}
+			deepest = Math.max(deepest, water[i] - ground[i]);
 			float k = lit[Math.max(0, 15 - dark(water[i] - ground[i]))];
 			topColor[i] = sideColor[i] = Looks.mix(Looks.mul(topColor[i], (int) (k * 255) * 0x10101), waterColor[i] & 0xFFFFFF, .7f);
 			if ((waterColor[i] & ICE) != 0) topColor[i] = sideColor[i] = Looks.mix(topColor[i], Looks.get(ice).topColor(), .65f);

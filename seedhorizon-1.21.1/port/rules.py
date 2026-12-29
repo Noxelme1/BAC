@@ -1,6 +1,6 @@
 import re
 R = re.compile
-FILES = [n + '.java' for n in '''Buildings Canopy Capture Caves Climates Config Cost Digger Distant Explored FixedRegion Flora Form Globe Guide House Line
+FILES = [n + '.java' for n in '''Buildings Canopy Capture Caves Climates Config Cost Digger Distant Explored FixedRegion Flora Form Globe Grove Guide House Line
 	LodManager Looks Mesher NoShape Pace Pillars Plants Preview Room Rules SeedTerrain Shared Surface TileCache TileData Voxels Warmup WorldId Zoom'''.split()]
 G = 'net.minecraft.world.level.levelgen.'
 COMMON = [

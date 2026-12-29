@@ -497,7 +497,7 @@ public class LodTest implements FabricClientGameTest {
 	}
 
 	/** Where does the preview of a chunk part from what the game does? */
-	private static void trace(ServerLevel l, int cx, int cz) {
+	static void trace(ServerLevel l, int cx, int cz) {
 		var real = new java.util.ArrayList<String>();
 		var ours = new java.util.ArrayList<String>();
 		var looks = java.util.List.of(new java.util.ArrayList<String>(), new java.util.ArrayList<String>());
@@ -518,6 +518,15 @@ public class LodTest implements FabricClientGameTest {
 			if (k == real.size()) break;
 			at = k + 1;
 		}
+		System.out.println("LODTEST trace ran " + looks.get(0).stream().filter(e -> e.startsWith("step ")).toList());
+		var cover = new StringBuilder("LODTEST trace ground ours/before plants/now");
+		var probe = new SeedTerrain(l).tile(Math.floorDiv(cx, 4) * 64, Math.floorDiv(cz, 4) * 64, 1, false);
+		for (int z = 1; z < 16; z += 5) for (int x = 0; x < 16; x += 3) {
+			var c = l.getChunk(cx, cz);
+			int k = dev.seedhorizon.TileData.idx((cx & 3) * 16 + x, (cz & 3) * 16 + z), g = probe.ground[k], y = c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) + 1;
+			cover.append(' ').append(g).append('=').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(dev.seedhorizon.Looks.get(probe.topLook[k]).state().getBlock()).getPath()).append('/').append(y).append('=').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.getBlockState(new net.minecraft.core.BlockPos(cx * 16 + x, y - 1, cz * 16 + z)).getBlock()).getPath());
+		}
+		System.out.println(cover);
 		System.out.println("LODTEST trace " + cx + "," + cz + ": real " + real.size() + " ours " + ours.size() + ", same up to " + i);
 		for (int k = 0; k < 2; k++) System.out.println("LODTEST trace looks " + (k == 0 ? "ours " : "real ") + looks.get(k).stream().filter(e -> !e.startsWith("OCEAN_FLOOR_WG")).limit(60).toList());
 		if (System.getProperty("lodtest.dump") != null) {

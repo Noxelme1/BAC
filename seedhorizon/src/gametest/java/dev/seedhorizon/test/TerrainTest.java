@@ -22,6 +22,10 @@ final class TerrainTest {
 			var server = sp.getServer().computeOnServer(s -> s);
 			// Next to the game, so that its window goes on.
 			var t = new Thread(() -> {
+				if (System.getProperty("lodtest.trace") != null) {
+					trace(server, System.getProperty("lodtest.trace"));
+					return;
+				}
 				for (var dim : java.util.List.of(Level.OVERWORLD, Level.END, Level.NETHER)) try {
 					compare(server.getLevel(dim));
 				} catch (Exception e) {
@@ -39,6 +43,12 @@ final class TerrainTest {
 	private static void compare(ServerLevel l) {
 		String dim = l.dimension().identifier().getPath();
 		long a = System.nanoTime();
+		var failed = new java.util.concurrent.ConcurrentHashMap<String, Integer>();
+		try {
+			var f = Class.forName("dev.seedhorizon.Flora").getDeclaredField("failed");
+			f.setAccessible(true);
+			f.set(null, failed);
+		} catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
 		var t = new SeedTerrain(l);
 		double start = (System.nanoTime() - a) / 1e6;
 		System.out.printf("LODTEST terrain %s: %s, set up in %.0f ms, %s%n", dim, l.getChunkSource().getGenerator().getBiomeSource().getClass().getSimpleName(), start, t.kind());
@@ -101,7 +111,59 @@ final class TerrainTest {
 		System.out.printf("LODTEST terrain %s the game takes %.0f ms for a chunk%n", dim, game / 1e6 / spots);
 		System.out.println("LODTEST terrain " + dim + " near wrong " + most(wrong) + "; far wrong " + most(far));
 		System.out.println("LODTEST terrain " + dim + " biomes: " + t.biomesWrong(4000));
+		if (!l.dimensionType().hasCeiling()) trees(l, t, dim, spots);
+		if (!failed.isEmpty()) System.out.println("LODTEST terrain " + dim + " features failed: " + most(failed));
 	}
+
+	/** Wood and leaves of whole chunks, block by block, and which biomes they came from. */
+	private static void trees(ServerLevel l, SeedTerrain t, String dim, int spots) {
+		Map<String, Integer> missing = new TreeMap<>(), extra = new TreeMap<>(), other = new TreeMap<>();
+		int same = 0, real = 0, ours = 0, chunks = 0;
+		var worst = new StringBuilder();
+		long time = 0;
+		for (int k = 0; k < spots * 3 && chunks < spots; k++) {
+			int cx = (int) (k * 0x9E3779B1L % 2000), cz = (int) (k * 0x85EBCA77L % 2000);
+			if (dim.equals("the_end")) cx += Integer.signum(cx + 1) * 70;
+			long a = System.nanoTime();
+			var v = t.trees(cx * 16, cz * 16, 16);
+			time += System.nanoTime() - a;
+			var mine = new java.util.HashMap<BlockPos, net.minecraft.world.level.block.Block>();
+			for (int i = 0; i < v.size(); i++) {
+				int p = v.pos.getInt(i), x = dev.seedhorizon.Voxels.x(p), z = dev.seedhorizon.Voxels.z(p);
+				var b = Looks.get(v.looks.getShort(v.kind.getShort(i))).state();
+				if (x >= 0 && z >= 0 && x < 16 && z < 16 && wood(b)) mine.put(new BlockPos(cx * 16 + x, dev.seedhorizon.Voxels.y(p), cz * 16 + z), b.getBlock());
+			}
+			var c = l.getChunk(cx, cz);
+			var biome = l.getBiome(new BlockPos(cx * 16 + 8, 80, cz * 16 + 8)).getRegisteredName();
+			int n = 0, before = same;
+			var pos = new BlockPos.MutableBlockPos();
+			for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 1, low = Math.min(c.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z)) - 100; y > low && y > l.getMinY(); y--) {
+				var b = c.getBlockState(pos.set(cx * 16 + x, y, cz * 16 + z));
+				if (!wood(b)) continue;
+				n++;
+				var m = mine.remove(pos);
+				if (m == b.getBlock()) same++;
+				else (m == null ? missing : other).merge(name(b.getBlock()) + "/" + biome, 1, Integer::sum);
+			}
+			for (var e : mine.values()) extra.merge(name(e) + "/" + biome, 1, Integer::sum);
+			if (n > 60 && mine.size() + n - (same - before) > n / 5) worst.append(' ').append(dim).append(':').append(cx).append(',').append(cz).append('(').append(biome).append(' ').append(100 * (same - before) / n).append("%)");
+			real += n;
+			ours += mine.size();
+			if (n + mine.size() > 0) chunks++;
+		}
+		System.out.printf("LODTEST terrain %s trees: %d chunks, real blocks %d, same %.1f%%, too many %.1f%%, %.0f ms a chunk; missing %s; too many %s; other kind %s%n", dim, chunks, real, 100. * same / Math.max(1, real), 100. * ours / Math.max(1, real), time / 1e6 / Math.max(1, chunks), most(missing), most(extra), most(other));
+		if (!worst.isEmpty()) System.out.println("LODTEST terrain " + dim + " worst chunks:" + worst);
+	}
+
+	/** Only looks at the chunks given, "the_end:12,34;…": where the preview parts from the game. */
+	private static void trace(net.minecraft.server.MinecraftServer s, String which) {
+		for (String w : which.split(";")) {
+			String[] a = w.split("[:,]");
+			LodTest.trace(s.getLevel(a[0].equals("the_end") ? Level.END : Level.OVERWORLD), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+		}
+	}
+
+	private static boolean wood(net.minecraft.world.level.block.state.BlockState b) { return b.is(net.minecraft.tags.BlockTags.LOGS) || b.is(net.minecraft.tags.BlockTags.LEAVES); }
 
 	private static String most(Map<String, Integer> m) { return m.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(6).toList().toString(); }
 }

@@ -609,6 +609,9 @@ public final class SeedTerrain {
 
 	/** Block resolution surface for placing trees. */
 	@SuppressWarnings("unchecked")
+	/** What stands for the ground where there is none all the way down: below the sea it is water down to the end of the world, elsewhere nothing. */
+	private short bottom() { return hasWater && sea > minY + 1 ? (short) (minY + 1) : NONE; }
+
 	private Flora.Area area(int x0, int z0, boolean exact) {
 		int n = Flora.AREA;
 		tools.get().pool.garbageCollect();
@@ -631,6 +634,10 @@ public final class SeedTerrain {
 			System.arraycopy(g, 0, uncut, 0, g.length);
 		} else if (exact) pond = exact(g, uncut, gap, seen, land, est, n, x0, z0);
 		else fine(g, est, n, n, x0, z0, 1, 8, sy, base);
+		if (density != null && bottom() != NONE) for (int i = 0; i < g.length; i++) {
+			if (g[i] == NONE) g[i] = bottom();
+			if (uncut[i] == NONE) uncut[i] = bottom();
+		}
 		short[] at = new short[256];
 		for (int i = 0; i < 256; i++) at[i] = g[(i / 16 * 4 + 2) * n + i % 16 * 4 + 2];
 		var biomes = new Holder[256];
@@ -1064,7 +1071,7 @@ public final class SeedTerrain {
 					above = v;
 				}
 				miss |= k < a ? 1 : k == b - 1 ? 2 : 0;
-				out[(pz + z) * nx + px + x] = k < a ? NONE : (short) (minY + k * sy + (int) Math.ceil(sy * v / (v - above) - 1e-3));
+				out[(pz + z) * nx + px + x] = k < a ? bottom() : (short) (minY + k * sy + (int) Math.ceil(sy * v / (v - above) - 1e-3));
 			}
 			int a2 = (miss & 1) != 0 ? Math.max(0, a - widen) : a, b2 = (miss & 2) != 0 ? Math.min(layers, b + widen) : b;
 			if (a2 == a && b2 == b) return;
@@ -1653,7 +1660,8 @@ public final class SeedTerrain {
 			Surface.Style s = style[i];
 			var grove = groves == null || s == null ? null : groves.get(s);
 			if (grove != null && grove.cover() > 0) {
-				if (t.water[i] != NONE || t.ground[i] == NONE || barren[i]) continue;
+				// Where there are boxes one sees the true ground between them.
+				if (t.crown != null || t.water[i] != NONE || t.ground[i] == NONE || barren[i]) continue;
 				float cover = grove.cover();
 				if (cover > .5f) t.topLook[i] = grove.look();
 				t.topColor[i] = Looks.mix(t.topColor[i], grove.leaf(), cover);

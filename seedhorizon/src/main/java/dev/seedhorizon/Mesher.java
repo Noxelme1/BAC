@@ -214,6 +214,7 @@ public final class Mesher {
 		double half = N * step * .75;
 		// No land is higher than a few thousand blocks. With more, heights would not fit into their 16 bits, and the skirts of the biggest tiles would stand up into the sky.
 		int skirt = Math.min(step * 4, 4096) + 8 + (curveRadius > 0 ? (int) Math.min(4096, half * half / (2 * curveRadius)) : 0);
+		skirt = Math.min(8192, skirt + t.deepest);
 		m.fillGrid();
 		m.buf = MemoryUtil.memAlloc(1 << 17);
 		for (m.part = 0; m.part < PARTS2; m.part++) {
