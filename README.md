@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.10.1 | Vulkan |
-| 26.3 | Fabric | 0.10.1 | OpenGL by default, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.10.1 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.10.1 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.10.1 | likewise |
+| 26.4.1 | Fabric | 0.10.2 | Vulkan |
+| 26.3 | Fabric | 0.10.2 | OpenGL by default, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.10.2 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.10.2 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.10.2 | likewise |
 
-Side editions 0.10.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.10.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -36,7 +36,7 @@ Side editions 0.10.1: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - **Fewer faces (0.10.0):** `Joiner` may run one rectangle through cells that lie in solid ground, as nobody sees them: 9-12 % fewer faces, about 8 % less memory on the card, same picture (26.4.1, compared within one run). `Mesher.buried` says what counts as solid. Only for our own shader, not with packs.
 - **Leaves (0.10.0):** `Foliage` leaves out faces between two leaf blocks of real chunks. `HIDDEN` (default) only where the leaf in front is closed in on all sides: 20 % of all near faces in a forest, no visible difference. `ALL` as in the video by xsoras: 48 %, but flat crowns look thinner. 26.3 with Sodium, Iris and a pack, near chunks only: 97 / 103 / 110 fps for off / hidden / all. Hooks: game, Fabric API (Indigo) and Sodium, one mixin each. Tests: part `foliage` of `PxTest` (stand low, real chunks have to be in reach), on 1.21.x `-Pprobe.foliage=true`.
 - **Vulkan on Windows (0.10.0):** the normal output waits in `vkQueuePresentKHR` (render thread 6-10 ms). The game's own option "Prefer DXGI Present" avoids that (2.1-4.8 ms, about as fast as OpenGL); `directPresent` turns it on. Only 26.4.x has it. On 26.3 OpenGL held 118-120 fps where Vulkan came to 109-115 (cap 120, two runs each; one OpenGL run was disturbed at one spot), so since 0.10.1 both 26.3 and 26.2 leave the choice to the game, which takes OpenGL. Settings from before are changed once (`Config.changes`), a later choice of Vulkan stays.
-- **Known Ground (Forge 1.20.1, MIT, by Naka), looked at as a source of faster chunks:** 26.3 and later already do most of it themselves (each function once, surface and caves of several chunks at a time). It fits 1.21.1 and 1.21.11, which still make the surface and caves one chunk after the other. Not taken over, nothing measured.
+- **Faster new chunks (0.10.2, only 1.21.1 and 1.21.11):** after Known Ground by Naka (Forge 1.20.1, MIT). `gen/SideBySide` gives several chunks their surface and caves at a time, `gen/SurfacePlan` sorts the surface rules by biome, `gen/SurfaceBiomes` remembers biomes within a chunk. Ground up to the caves, chunks a second (`build/chunks.sh`, cap of memory 2.6 GB, Ryzen 5 5600): 1.21.11 84-103 -> 145-201, with Terralith 30-48 -> 47-126, with BiomesOPlenty 49-51 -> 143-155; 1.21.1 67-78 -> 93-135, with Terralith 36-46 -> 79-130. The ground is the same block for block, also in the Nether and the End and with Terralith, Tectonic (1.21.11), BiomesOPlenty and Oh The Biomes. Oh The Biomes keeps one chunk after the other, there the sorted rules alone give 38-45 -> 63-70. C2ME itself changes the overworld a little; with it our part changes nothing. Whole chunks cannot be compared that way: trees and such come out a little different at every start even without it. Mods with an unknown part in these steps, and C2ME, leave it to the game (one line per world in the log says so). The first chunk goes alone, as some things are prepared only once. 26.3 and later do this themselves; 26.2 was not looked at.
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
@@ -105,4 +105,5 @@ Copyright (C) 2026 Noxelme1. BigAhhhChunks is under the GNU Lesser General Publi
 
 Parts by others keep their own licenses:
 - The seed search on servers is an adapted SeedCrackerX by KaptainWutax and 19MisterX98, MIT (`LICENSE_seedcrackerX`): `src/cracker`, `src/port26_*`.
+- Faster new chunks on 1.21.1 and 1.21.11 (`gen/`) follow Known Ground by Naka, MIT (`LICENSE_knownground`).
 - The rabbit in the Gubby edition is "gubby" by amogusstrikesback2 on Sketchfab, CC BY 4.0, converted.

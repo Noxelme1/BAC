@@ -6,6 +6,7 @@
 !/COPYING
 !/COPYING.LESSER
 !/LICENSE_seedcrackerX
+!/LICENSE_knownground
 !/seedhorizon/src/**/*.java
 !/seedhorizon/src/**/*.json
 !/seedhorizon/src/**/*.classtweaker
@@ -29,6 +30,7 @@
 !/seedhorizon/build/hi.sh
 !/seedhorizon/build/idle.ps1
 !/seedhorizon/build/releases.sh
+!/seedhorizon/build/chunks.sh
 !/seedhorizon-1.21*/port/port.py
 !/seedhorizon-1.21*/port/rules.py
 !/seedhorizon-1.21*/port/new.py
@@ -39,6 +41,8 @@
 !/seedhorizon-1.21*/probe.sh
 !/seedhorizon-1.21*/src/**/*.java
 !/seedhorizon-1.21*/src/**/*.json
+!/seedhorizon-1.21*/src/**/*.accesswidener
+!/seedhorizon-1.21*/src/**/accesstransformer.cfg
 /seedhorizon-1.21*/src/shared/
 **/run/
 **/out/

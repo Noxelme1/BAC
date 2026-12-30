@@ -1,0 +1,50 @@
+accessWidener v2 named
+accessible field net/minecraft/world/level/levelgen/RandomState noises Lnet/minecraft/core/HolderGetter;
+accessible field net/minecraft/world/level/levelgen/RandomState random Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;
+accessible method net/minecraft/world/level/biome/MultiNoiseBiomeSource parameters ()Lnet/minecraft/world/level/biome/Climate$ParameterList;
+accessible field net/minecraft/world/level/chunk/ChunkGenerator featuresPerStep Ljava/util/function/Supplier;
+accessible field net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator globalFluidPicker Ljava/util/function/Supplier;
+accessible class net/minecraft/world/level/biome/Biome$ClimateSettings
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement salt ()I
+accessible class net/minecraft/world/level/levelgen/DensityFunctions$Marker
+accessible class net/minecraft/world/level/levelgen/DensityFunctions$Marker$Type
+accessible class net/minecraft/world/level/levelgen/DensityFunctions$HolderHolder
+accessible class net/minecraft/world/level/levelgen/DensityFunctions$EndIslandDensityFunction
+accessible class net/minecraft/world/level/levelgen/DensityFunctions$BeardifierMarker
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$SequenceRuleSource
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$SequenceRuleSource <init> (Ljava/util/List;)V
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$TestRuleSource
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$TestRuleSource <init> (Lnet/minecraft/world/level/levelgen/SurfaceRules$ConditionSource;Lnet/minecraft/world/level/levelgen/SurfaceRules$RuleSource;)V
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$BiomeConditionSource
+accessible field net/minecraft/world/level/levelgen/SurfaceRules$BiomeConditionSource biomeNameTest Ljava/util/function/Predicate;
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$NotConditionSource
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$Condition
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$SurfaceRule
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$Context
+extendable class net/minecraft/world/level/levelgen/SurfaceRules$Context
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$Context <init> (Lnet/minecraft/world/level/levelgen/SurfaceSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/NoiseChunk;Ljava/util/function/Function;Lnet/minecraft/core/Registry;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;)V
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$Context updateXZ (II)V
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$Context updateY (IIIIII)V
+accessible method net/minecraft/world/level/levelgen/SurfaceRules$Context getMinSurfaceLevel ()I
+accessible field net/minecraft/world/level/levelgen/SurfaceRules$Context steep Lnet/minecraft/world/level/levelgen/SurfaceRules$Condition;
+mutable field net/minecraft/world/level/levelgen/SurfaceRules$Context steep Lnet/minecraft/world/level/levelgen/SurfaceRules$Condition;
+accessible method net/minecraft/world/level/levelgen/SurfaceSystem getBand (III)Lnet/minecraft/world/level/block/state/BlockState;
+accessible method net/minecraft/world/level/levelgen/carver/CaveWorldCarver getCaveBound ()I
+accessible method net/minecraft/world/level/levelgen/carver/CaveWorldCarver getThickness (Lnet/minecraft/util/RandomSource;)F
+accessible method net/minecraft/world/level/levelgen/carver/CaveWorldCarver getYScale ()D
+accessible method net/minecraft/world/level/levelgen/carver/NetherWorldCarver getCaveBound ()I
+accessible method net/minecraft/world/level/levelgen/carver/NetherWorldCarver getThickness (Lnet/minecraft/util/RandomSource;)F
+accessible method net/minecraft/world/level/levelgen/carver/NetherWorldCarver getYScale ()D
+accessible field net/minecraft/world/level/levelgen/carver/CaveCarverConfiguration floorLevel Lnet/minecraft/util/valueproviders/FloatProvider;
+accessible field net/minecraft/client/renderer/LevelRenderer viewArea Lnet/minecraft/client/renderer/ViewArea;
+accessible method net/minecraft/client/renderer/ViewArea getRenderSectionAt (Lnet/minecraft/core/BlockPos;)Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection;
+accessible field net/minecraft/client/gui/screens/options/OptionsSubScreen list Lnet/minecraft/client/gui/components/OptionsList;
+accessible field com/mojang/blaze3d/opengl/GlCommandEncoder lastPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+accessible field com/mojang/blaze3d/opengl/GlCommandEncoder lastProgram Lcom/mojang/blaze3d/opengl/GlProgram;
+accessible field net/minecraft/client/renderer/texture/SpriteContents originalImage Lcom/mojang/blaze3d/platform/NativeImage;
+accessible field net/minecraft/world/level/biome/Biome climateSettings Lnet/minecraft/world/level/biome/Biome$ClimateSettings;
+accessible	field	com/mojang/blaze3d/opengl/GlBuffer	handle	I
+accessible field net/minecraft/world/level/biome/BiomeManager biomeZoomSeed J
+mutable field net/minecraft/world/level/chunk/ChunkGenerator featuresPerStep Ljava/util/function/Supplier;
+accessible class net/minecraft/world/level/levelgen/SurfaceRules$BlockRuleSource
+accessible field net/minecraft/world/level/levelgen/SurfaceRules$Context biome Ljava/util/function/Supplier;

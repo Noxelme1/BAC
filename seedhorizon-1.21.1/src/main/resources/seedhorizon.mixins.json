@@ -2,7 +2,7 @@
   "required": true,
   "package": "dev.seedhorizon.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ChunkStatusTasksMixin", "StructureStartMixin"],
+  "mixins": ["ChunkStatusTasksMixin", "SideBySideMixin", "SurfaceSystemMixin", "StructureStartMixin"],
   "client": ["FoliageMixin", "SodiumFoliageMixin", "ChatLogMixin", "CrackerLogMixin", "LevelRendererMixin", "GameRendererMixin", "FogRendererMixin", "VideoSettingsScreenMixin", "BulkSectionAccessMixin", "JigsawPlacerMixin", "ChunkGeneratorMixin", "CappedProcessorMixin", "EntityTypeMixin", "PaletteMixin", "StructureTemplateMixin", "ServerChunkCacheMixin", "EndIslandMixin", "EntityVisibleMixin", "TreeFeatureMixin", "IrisTransformMixin", "IrisCameraUniformsMixin", "IrisInverseMixin", "IrisLightMixin"],
   "injectors": { "defaultRequire": 1 }
 }

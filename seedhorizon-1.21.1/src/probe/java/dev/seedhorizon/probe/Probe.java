@@ -88,6 +88,7 @@ public class Probe {
 				Thread t = new Thread(() -> {
 					for (String c : check.split(",")) try {
 						if (c.equals("trees")) Check.trees(server.overworld());
+						else if (c.equals("chunks")) Chunks.run(server.overworld());
 						else if (c.equals("starts")) Check.villages(server.overworld());
 						else if (c.equals("streams")) Check.streams(server.overworld());
 						else if (c.equals("ground")) Check.ground(server.overworld());

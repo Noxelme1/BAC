@@ -104,6 +104,7 @@ public class Probe implements ClientModInitializer {
 				Thread t = new Thread(() -> {
 					for (String c : check.split(",")) try {
 						if (c.equals("trees")) Check.trees(server.overworld());
+						else if (c.equals("chunks")) Chunks.run(server.overworld());
 						else if (c.equals("starts")) Check.villages(server.overworld());
 						else Check.compare(server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.Identifier.parse(c))));
 					} catch (Throwable e) {
