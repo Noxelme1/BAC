@@ -3,14 +3,17 @@ package dev.seedhorizon.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.seedhorizon.FarView;
 import dev.seedhorizon.PortalRenderer;
 import dev.seedhorizon.SeedHorizon;
 import dev.seedhorizon.Smooth;
+import dev.seedhorizon.Temporal;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,6 +28,13 @@ public class GameRendererMixin {
 	/** The world and the hand are done, also those of shader packs. */
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;tryTakeScreenshotIfNeeded()V"))
 	private void seedhorizon$smooth(CallbackInfo ci) { Smooth.run(); }
+
+	/** Before the game's own uniforms and Sodium read the projection, so that everything moves alike. */
+	@Inject(method = "renderLevel", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/GameRenderer;levelProjectionMatrixBuffer:Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;", ordinal = 0))
+	private void seedhorizon$shift(CallbackInfo ci, @Local(ordinal = 0) Matrix4f projection, @Local(ordinal = 0) CameraRenderState camera) { Temporal.shift(projection, camera); }
+
+	@Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;render", shift = At.Shift.AFTER))
+	private void seedhorizon$mix(CallbackInfo ci) { Temporal.mix(); }
 
 	/**
 	 * View bobbing also turns the camera, which swings the sky and everything far away across the screen. Only the steps up, down and aside are kept:

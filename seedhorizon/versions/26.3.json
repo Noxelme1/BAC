@@ -349,6 +349,44 @@
 				"o.getZ(), 1, (int) (at / texel), (int) (shapes / texel))",
 				"o.getZ(), 1)"
 			]
+		],
+		"Temporal.java": [
+			[
+				"com.mojang.blaze3d.pipeline.RenderPipeline;",
+				"com.mojang.renderpearl.api.pipeline.RenderPipeline;"
+			],
+			[
+				"import com.mojang.renderpearl.api.pipeline.RenderPassLayout;\n",
+				""
+			],
+			[
+				"import net.minecraft.client.renderer.RenderPassLayouts;\n",
+				""
+			],
+			[
+				"\tprivate static final RenderPassLayout KEPT = RenderPassLayout.simple(\"SeedHorizon temporal\", FORMAT);\n",
+				""
+			],
+			[
+				"new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL)",
+				"new ColorTargetState(Optional.empty(), FORMAT, ColorTargetState.WRITE_ALL)"
+			],
+			[
+				"new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_COLOR)",
+				"new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_COLOR)"
+			],
+			[
+				"\"SeedHorizon temporal\", KEPT, ",
+				"\"SeedHorizon temporal\", "
+			],
+			[
+				"\"SeedHorizon temporal\", RenderPassLayouts.COLOR_ONLY, ",
+				"\"SeedHorizon temporal\", "
+			],
+			[
+				", pass.activeSubpass()",
+				""
+			]
 		]
 	},
 	"classtweaker": [

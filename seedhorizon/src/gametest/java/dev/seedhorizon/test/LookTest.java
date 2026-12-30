@@ -43,11 +43,14 @@ final class LookTest {
 			Config.INSTANCE.pixels = Float.parseFloat(System.getProperty("lodtest.sharpness", "2"));
 			Config.INSTANCE.auto = Config.INSTANCE.refine = false;
 			Config.INSTANCE.bend(0);
+			if (System.getProperty("lodtest.fog") != null) Config.INSTANCE.fog = Config.Fog.valueOf(System.getProperty("lodtest.fog"));
+			if (System.getProperty("lodtest.distance") != null) Config.INSTANCE.distance = Integer.getInteger("lodtest.distance");
+			mc.options.fov().set(Integer.getInteger("lodtest.fov", mc.options.fov().get()));
 		});
-		ctx.getInput().resizeWindow(1920, 1080);
+		ctx.getInput().resizeWindow(Integer.getInteger("lodtest.wide", 1920), Integer.getInteger("lodtest.wide", 1920) * 9 / 16);
 		try (var sp = ctx.worldBuilder().setUseConsistentSettings(false).adjustSettings(u -> u.setSeed("1234")).create()) {
 			for (String c : new String[]{"gamemode spectator @a", "gamerule advance_time false", "gamerule advance_weather false", "effect give @a night_vision infinite 0 true", "time set " + System.getProperty("lodtest.time", "3000")}) sp.getServer().runCommand(c);
-			ctx.getInput().resizeWindow(1920, 1080);
+			ctx.getInput().resizeWindow(Integer.getInteger("lodtest.wide", 1920), Integer.getInteger("lodtest.wide", 1920) * 9 / 16);
 			String[] spots = System.getProperty("lodtest.spots").split(";");
 			for (int i = 0; i < spots.length; i++) {
 				String to = spots[i].replace(',', ' ');

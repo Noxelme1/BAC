@@ -34,7 +34,7 @@ final class SmoothTest {
 				}
 				// In turns, as other programs come and go. The first turn is for the pictures only.
 				var times = new java.util.ArrayList<java.util.List<Double>>();
-				for (int i = 0; i < 3; i++) times.add(new java.util.ArrayList<>());
+				for (int i = 0; i < Config.Smoothing.values().length; i++) times.add(new java.util.ArrayList<>());
 				for (int round = 0; round < 9; round++) for (var how : Config.Smoothing.values()) {
 					ctx.runOnClient(mc -> Config.INSTANCE.smooth = how);
 					ctx.waitTicks(round == 0 ? 60 : 42);

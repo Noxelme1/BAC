@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class Config {
-	public enum Smoothing { OFF, FAST, NICE }
+	public enum Smoothing { OFF, FAST, NICE, TEMPORAL }
 	public enum Fog { FADE, FOG_AND_FADE, FOG, OFF }
 	public enum Curvature {
 		/** The three in the middle are from before there was a slider. */

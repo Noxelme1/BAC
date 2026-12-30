@@ -699,7 +699,7 @@
 			"pass.setPipeline($1)"
 		],
 		[
-			"pass\\.setUniform\\((NAMES\\[i\\]|\"Sampler\\d\"|\"InSampler\")",
+			"pass\\.setUniform\\((NAMES\\[i\\]|\"Sampler\\d\"|\"\\w+Sampler\")",
 			"pass.bindTexture($1"
 		],
 		[
@@ -723,7 +723,7 @@
 			""
 		],
 		[
-			"withUniform\\((\\w+), UniformType\\.COMBINED_IMAGE_SAMPLER\\)",
+			"withUniform\\((\"?\\w+\"?), UniformType\\.COMBINED_IMAGE_SAMPLER\\)",
 			"withSampler($1)"
 		],
 		[

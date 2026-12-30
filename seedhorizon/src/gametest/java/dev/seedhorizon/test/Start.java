@@ -120,6 +120,10 @@ public class Start implements FabricClientGameTest {
 			SmoothTest.run(ctx);
 			return;
 		}
+		if ("temporal".equals(System.getProperty("lodtest.only"))) {
+			TemporalTest.run(ctx);
+			return;
+		}
 		if ("levels".equals(System.getProperty("lodtest.only"))) {
 			LevelsTest.run(ctx);
 			return;

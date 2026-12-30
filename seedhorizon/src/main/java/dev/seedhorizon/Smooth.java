@@ -35,7 +35,7 @@ public final class Smooth {
 	/** With no pass open. */
 	public static void run() {
 		var how = Config.INSTANCE.smooth;
-		if (how == Config.Smoothing.OFF) {
+		if (how == Config.Smoothing.OFF || how == Config.Smoothing.TEMPORAL) {
 			if (copy != null) forget();
 			return;
 		}

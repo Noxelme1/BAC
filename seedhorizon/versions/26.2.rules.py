@@ -37,7 +37,7 @@ out['leaveOut'] += ['IrisDrawMixin.java', 'ChunkDrawsMixin.java', 'CompiledSecti
 	'IrisDiscoverMixin.java', 'IrisSpirvMixin.java', 'IrisCacheMixin.java', 'ShaderCache.java']
 c += [
 	[r'pass\.setPipeline\(RenderSystem\.getCompiledPipeline\(([^()]*(?:\?[^()]*)?)\)\)', 'pass.setPipeline($1)'],
-	[r'pass\.setUniform\((NAMES\[i\]|"Sampler\d"|"InSampler")', 'pass.bindTexture($1'],
+	[r'pass\.setUniform\((NAMES\[i\]|"Sampler\d"|"\w+Sampler")', 'pass.bindTexture($1'],
 	[r'indices\.requestIndexCount\((\w+ \* 6)\);\n\s*indices\.resizeToRequestedIndexCount\(\);', 'indices.getBuffer($1);'],
 	[r'indices\.getBuffer\(\)', 'indices.getBuffer(0)'],
 	[r'RenderSystem\.getCompiledPipelineNullable\(', 'RenderSystem.getDevice().precompilePipeline('],
@@ -95,10 +95,10 @@ r['IrisPipelineMixin.java'] = [['import net.irisshaders.iris.backend.RenderBacke
 	['			loadedShaders.add(shader);\n			return shader;', '			loadedShaders.add(shader);\n			return (ExtendedShader) shader;']]
 out['leaveOut'] += ['IrisMatrixMixin.java']
 cut('ServerSeed.java', 'getPos().pack()', 'p.sendSystemMessage')
-c += [[r'withUniform\((\w+), UniformType\.COMBINED_IMAGE_SAMPLER\)', 'withSampler($1)']]
+c += [[r'withUniform\(("?\w+"?), UniformType\.COMBINED_IMAGE_SAMPLER\)', 'withSampler($1)']]
 out['classtweaker'] += ['accessible\tmethod\tnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement\tsalt\t()I', 'accessible\tmethod\tnet/minecraft/world/level/levelgen/SurfaceRules$Context\tupdateY\t(IIII)V']
 out['classtweakerWithout'] += ['AbstractSpreadingStructurePlacement', 'ChunkDrawGroup']
-out['classtweaker'] = [l for l in out['classtweaker'] if 'updateY\t(IIIIII)V' not in l and 'biomeNameTest' not in l]
+out['classtweaker'] = [l for l in out['classtweaker'] if 'updateY\t(IIIIII)V' not in l and 'biomeNameTest' not in l and 'BlockRuleSource' not in l and 'Context\tbiome\t' not in l]
 # The tests.
 c += [[r'com\.mojang\.renderpearl\.api\.commands\.GpuQueryPool', 'com.mojang.blaze3d.systems.GpuQueryPool'], [r'(new OptionsScreen\(new TitleScreen\(\), [^()]*\(\)\.options)\)', '$1, false)'], [r'ChunkStatus\.TERRAIN\b', 'ChunkStatus.CARVERS'],
 	[r'\n[^\n]*dev\.seedhorizon\.Noises\.off[^\n]*', ''], [r'\n[^\n]*\b(?:t|terrain)\.why\([^\n]*', '']]
