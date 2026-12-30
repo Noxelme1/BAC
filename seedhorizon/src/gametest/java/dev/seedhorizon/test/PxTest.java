@@ -33,9 +33,9 @@ final class PxTest {
 	private static final long[] ASKED = new long[RING * 40];
 	private static long picture;
 	private static int kind;
-	private static final it.unimi.dsi.fastutil.longs.LongArrayList CARD = new it.unimi.dsi.fastutil.longs.LongArrayList();
+	static final it.unimi.dsi.fastutil.longs.LongArrayList CARD = new it.unimi.dsi.fastutil.longs.LongArrayList();
 
-	private static void stamp(com.mojang.renderpearl.api.commands.RenderPass pass, int which) {
+	static void stamp(com.mojang.renderpearl.api.commands.RenderPass pass, int which) {
 		if (pool == null) pool = com.mojang.blaze3d.systems.RenderSystem.getDevice().createTimestampQueryPool(RING * 40);
 		if (LodRenderer.frames != picture) {
 			picture = LodRenderer.frames;
@@ -174,7 +174,12 @@ final class PxTest {
 						System.out.printf("LODTEST px went %d on: sharp after %.1f s, everything after %.1f s%n", far, sharp, .2 + (System.nanoTime() - from) / 1e9);
 					}
 				}
-				if (System.getProperty("lodtest.part", "").equals("foliage")) for (int i = 0; i < 4; i++) {
+				// A block of leaves right in front, where every hidden face counts. Only with -Dlodtest.part=foliagecube.
+				if (System.getProperty("lodtest.part", "").equals("foliagecube")) {
+					for (String c : new String[]{"fill 590 80 570 610 105 605 air", "fill 597 90 588 603 96 594 spruce_leaves[persistent=true]", "tp @a 601.5 92 597 160 -5"}) sp.getServer().runCommand(c);
+					ctx.waitTicks(40);
+				}
+				if (System.getProperty("lodtest.part", "").startsWith("foliage")) for (int i = 0; i < 4; i++) {
 					int way = i % 3;
 					ctx.runOnClient(mc -> {
 						Config.INSTANCE.foliage = dev.seedhorizon.Foliage.Way.values()[way];

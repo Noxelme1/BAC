@@ -40,6 +40,8 @@ public class FogRendererMixin {
 		boolean near = fog.environmentalEnd < fog.renderDistanceEnd;
 		Painter.fogStart = near ? fog.environmentalStart : fog.renderDistanceStart;
 		Painter.fogEnd = near ? fog.environmentalEnd : fog.renderDistanceEnd;
+		dev.seedhorizon.Journal.fogStart = Painter.fogStart;
+		dev.seedhorizon.Journal.fogEnd = Painter.fogEnd;
 	}
 
 	private static boolean seedhorizon$air(Camera camera) {

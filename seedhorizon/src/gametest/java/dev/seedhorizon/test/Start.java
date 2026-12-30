@@ -46,6 +46,14 @@ public class Start implements FabricClientGameTest {
 			DarkTest.run(ctx);
 			return;
 		}
+		if ("chorus".equals(System.getProperty("lodtest.only"))) {
+			ChorusTest.run(ctx);
+			return;
+		}
+		if ("endzoom".equals(System.getProperty("lodtest.only"))) {
+			EndTest.run(ctx);
+			return;
+		}
 		if ("deep".equals(System.getProperty("lodtest.only"))) {
 			DeepTest.run(ctx);
 			return;

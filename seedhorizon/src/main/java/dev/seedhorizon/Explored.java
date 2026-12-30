@@ -25,7 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Surfaces of chunks the player has really seen. They override the seed terrain and are stored per 32x32 chunk region. */
 public final class Explored {
-	private static final int MAGIC_1 = 0x53485A31, MAGIC_2 = 0x53485A32, MAGIC_3 = 0x53485A33, MAGIC_4 = 0x53485A34, MAGIC_5 = 0x53485A35, MAGIC = 0x53485A36;
+	private static final int MAGIC_1 = 0x53485A31, MAGIC = 0x53485A37;
 
 	/** One chunk, 256 columns, index z * 16 + x. */
 	static final class Chunk {
@@ -36,6 +36,10 @@ public final class Explored {
 		/** Sky light << 4 | block light above the ground, and the faces of everything built, see Mesher.built. */
 		final byte[] light = new byte[256];
 		int[] build;
+		/** How far down floating land goes, NONE where nobody knows, or null. */
+		short[] under;
+		/** The layers below that, see TileData.deeper. Null where there is none. */
+		short[][] deeper;
 		/** Whether somebody has looked for vines. */
 		boolean vines = true;
 		{ java.util.Arrays.fill(light, (byte) 0xF0); }
@@ -131,6 +135,7 @@ public final class Explored {
 			t.topLook[i] = c.topLook[j]; t.sideLook[i] = c.sideLook[j];
 			t.topColor[i] = c.topColor[j]; t.sideColor[i] = c.sideColor[j];
 			t.waterColor[i] = c.waterColor[j];
+			if (t.under != null || c.under != null) t.lies(i, c.under == null ? NONE : c.under[j], c.deeper == null ? null : c.deeper[j]);
 			if (c.light[j] != (byte) 0xF0) {
 				if (t.light == null) java.util.Arrays.fill(t.light = new byte[W * W], (byte) 0xF0);
 				t.light[i] = c.light[j];
@@ -255,9 +260,10 @@ public final class Explored {
 		if (!Files.exists(f)) return r;
 		try (var in = new DataInputStream(new BufferedInputStream(new Limited(new GZIPInputStream(Files.newInputStream(f)))))) {
 			int magic = in.readInt();
-			if (magic != MAGIC && magic != MAGIC_1 && magic != MAGIC_2 && magic != MAGIC_3 && magic != MAGIC_4 && magic != MAGIC_5) return r;
+			int version = magic - MAGIC_1 + 1;
+			if (version < 1 || magic > MAGIC) return r;
 			r.chunks = new Chunk[1024];
-			boolean faces3 = magic == MAGIC || magic == MAGIC_5 || magic == MAGIC_4 || magic == MAGIC_3;
+			boolean faces3 = version >= 3;
 			short[] map = new short[in.readUnsignedShort()];
 			for (int i = 0; i < map.length; i++) {
 				Block b = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(in.readUTF())).orElse(Blocks.STONE);
@@ -269,7 +275,7 @@ public final class Explored {
 			for (int c = 0; c < n; c++) {
 				int slot = in.readUnsignedShort();
 				var ch = new Chunk();
-				ch.vines = magic == MAGIC;
+				ch.vines = version >= 6;
 				if (magic == MAGIC_1) old(in, ch, map);
 				else {
 					for (short[] a : new short[][]{ch.ground, ch.water, ch.topLook, ch.sideLook}) for (int i = 0; i < 256; i++) a[i] = in.readShort();
@@ -288,8 +294,17 @@ public final class Explored {
 							ch.build = new int[faces];
 							for (int i = 0; i < faces; i++) ch.build[i] = i % 5 == 3 ? sprites[in.readInt()] & 0xFFFF : in.readInt();
 						}
-						if (magic == MAGIC) ch.vines = in.readBoolean();
-						if ((magic == MAGIC || magic == MAGIC_5) && in.readBoolean()) {
+						if (version >= 6) ch.vines = in.readBoolean();
+						if (version >= 7 && in.readBoolean()) {
+							ch.under = new short[256];
+							for (int i = 0; i < 256; i++) ch.under[i] = in.readShort();
+							for (int left = in.readShort(); left > 0; left--) {
+								if (ch.deeper == null) ch.deeper = new short[256][];
+								short[] more = ch.deeper[in.readUnsignedByte()] = new short[2 * in.readUnsignedByte()];
+								for (int i = 0; i < more.length; i++) more[i] = in.readShort();
+							}
+						}
+						if (version >= 5 && in.readBoolean()) {
 							int[] plants = new int[in.readUnsignedShort()];
 							var to = ch.trees.plants();
 							for (int i = 0; i < plants.length; i++) plants[i] = to.kindOf(sprites[in.readUnsignedShort()], in.readInt());
@@ -302,7 +317,7 @@ public final class Explored {
 				}
 				if (magic == MAGIC_1) System.arraycopy(ch.topLook, 0, ch.sideLook, 0, 256);
 				for (short[] a : new short[][]{ch.topLook, ch.sideLook}) for (int i = 0; i < 256; i++) a[i] = map[a[i]];
-				if (magic != MAGIC && magic != MAGIC_5 && magic != MAGIC_4) blend(ch);
+				if (version < 4) blend(ch);
 				r.chunks[slot] = ch;
 			}
 		} catch (Exception e) {
@@ -433,6 +448,18 @@ public final class Explored {
 				if (c.build != null) for (int i = 0; i < c.build.length; i++) out.writeInt(i % 5 == 3 ? sprites.get(c.build[i]) : c.build[i]);
 				var plants = c.trees.plants;
 				out.writeBoolean(c.vines);
+				out.writeBoolean(c.under != null);
+				if (c.under != null) {
+					for (short v : c.under) out.writeShort(v);
+					int n = 0;
+					if (c.deeper != null) for (short[] more : c.deeper) if (more != null) n++;
+					out.writeShort(n);
+					for (int i = 0; n > 0 && i < 256; i++) if (c.deeper[i] != null) {
+						out.writeByte(i);
+						out.writeByte(c.deeper[i].length / 2);
+						for (short v : c.deeper[i]) out.writeShort(v);
+					}
+				}
 				out.writeBoolean(plants != null);
 				if (plants == null) continue;
 				out.writeShort(plants.looks.size());

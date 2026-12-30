@@ -22,6 +22,10 @@ public class FogRendererMixin {
 	private static void seedhorizon$pushBack(Camera camera, FogRenderer.FogMode mode, float distance, boolean thick, float time, CallbackInfo ci) {
 		float range = (float) SeedHorizon.lodRange();
 		if (range > 0 && mode == FogRenderer.FogMode.FOG_SKY && !thick && camera.getFluidInCamera() == FogType.NONE && FogRenderer.getPriorityFogFunction(camera.getEntity(), time) == null) RenderSystem.setShaderFogEnd(Math.max(RenderSystem.getShaderFogEnd(), 512));
+		if (mode == FogRenderer.FogMode.FOG_TERRAIN) {
+			dev.seedhorizon.Journal.fogStart = RenderSystem.getShaderFogStart();
+			dev.seedhorizon.Journal.fogEnd = RenderSystem.getShaderFogEnd();
+		}
 		if (range <= 0 || thick || mode != FogRenderer.FogMode.FOG_TERRAIN || camera.getFluidInCamera() != FogType.NONE || FogRenderer.getPriorityFogFunction(camera.getEntity(), time) != null) return;
 		RenderSystem.setShaderFogStart(Math.max(RenderSystem.getShaderFogStart(), range * .9f));
 		RenderSystem.setShaderFogEnd(Math.max(RenderSystem.getShaderFogEnd(), range));

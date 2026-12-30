@@ -1,6 +1,7 @@
 package dev.seedhorizon.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.seedhorizon.Foliage;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
@@ -9,7 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
 
 /** The same for the Fabric API, which draws the blocks of chunks in place of the game. */
 @Pseudo
@@ -19,6 +19,6 @@ public class FabricFoliageMixin {
 	@Shadow private BlockPos pos;
 	@Shadow private BlockState blockState;
 
-	@ModifyReturnValue(method = "shouldCullFace", at = @At("RETURN"), require = 0)
-	private boolean seedhorizon$foliage(boolean culled, Direction to) { return culled || to != null && level != null && Foliage.hidden(level, blockState, pos, to); }
+	@WrapMethod(method = "shouldCullFace", require = 0)
+	private boolean seedhorizon$foliage(Direction to, Operation<Boolean> culled) { return culled.call(to) || to != null && level != null && Foliage.hidden(level, blockState, pos, to); }
 }

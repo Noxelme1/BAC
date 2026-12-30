@@ -1,5 +1,6 @@
 package dev.seedhorizon;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.seedhorizon.compat.IrisCompat;
 import dev.seedhorizon.crack.SeedCracker;
@@ -65,6 +66,7 @@ public final class SeedHorizon implements ClientModInitializer {
 		KeyBindingHelper.registerKeyBinding(Zoom.key());
 		FlySpeed.init();
 		Overlay.init();
+		Journal.init();
 		ClientPlayNetworking.registerGlobalReceiver(dev.seedhorizon.Start.Seed.TYPE, (s, c) -> ServerSeed.given(s.seed()));
 		ClientChunkEvents.CHUNK_LOAD.register(SeedHorizon::loaded);
 		ClientChunkEvents.CHUNK_UNLOAD.register(SeedHorizon::unloaded);
@@ -109,7 +111,7 @@ public final class SeedHorizon implements ClientModInitializer {
 			if (!remote) ServerSeed.say("own_world");
 			else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 			return 1;
-		})))); });
+		}))).then(ClientCommandManager.literal("log").executes(c -> report(null)).then(ClientCommandManager.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
 	}
 
 	private static void tell(Component text) { Minecraft.getInstance().player.displayClientMessage(text, false); }
@@ -124,10 +126,28 @@ public final class SeedHorizon implements ClientModInitializer {
 		projection = p;
 	}
 
+	/** Writes the problem report and tells the player where it is. A click opens it. */
+	public static int report(String note) {
+		try {
+			var file = Journal.save(note);
+			tell(Component.translatable("seedhorizon.log.saved", Component.literal(file.getFileName().toString()).withStyle(s -> s.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenFile(file)))));
+		} catch (Exception e) {
+			LOG.warn("Could not write the problem report", e);
+			tell(Component.translatable("seedhorizon.log.failed"));
+		}
+		return 1;
+	}
+
+	/** For the problem report. */
+	static String card() { return String.join(", ", RenderSystem.getDevice().getRenderer(), RenderSystem.getDevice().getVendor(), RenderSystem.getDevice().getVersion()); }
+
+	static String mods() { return FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).map(m -> m.getMetadata().getId() + " " + m.getMetadata().getVersion().getFriendlyString()).sorted().collect(java.util.stream.Collectors.joining("\n")); }
+
 	/** Behind the real chunks and before what one can see through. Everything has been drawn that hides land. */
 	private static void render(net.minecraft.client.Camera camera, Matrix4f view, Matrix4f projection) {
 		var mc = Minecraft.getInstance();
 		follow(mc.level);
+		Journal.frame(active() ? lods : null, camera.position());
 		if (lods == null || !Config.INSTANCE.enabled) return;
 		long t0 = System.nanoTime();
 		layout(level.dimensionType().hasSkyLight());
@@ -399,7 +419,7 @@ public final class SeedHorizon implements ClientModInitializer {
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
 		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
-		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.seed()));
+		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
 	}
 
 	private static Path directory(MinecraftServer server, ResourceKey<Level> dimension) { return folder(server).resolve(Explored.fileName(dimension.identifier().toString())); }

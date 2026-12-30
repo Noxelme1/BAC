@@ -9,6 +9,8 @@ public final class Voxels {
 	public final IntArrayList pos;
 	/** Added to a tint: the block carries a layer of snow. */
 	public static final int SNOWY = 1 << 24;
+	/** Added to the tint of a chorus flower that still grows. Those of the world itself have stopped. */
+	static final int LIVE = 1 << 25;
 
 	/** Index into looks and tints. */
 	public final ShortArrayList kind;

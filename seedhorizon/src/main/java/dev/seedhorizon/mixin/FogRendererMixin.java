@@ -20,6 +20,8 @@ public class FogRendererMixin {
 	private void seedhorizon$pushBack(CallbackInfoReturnable<FogData> cir) {
 		float range = (float) SeedHorizon.lodRange();
 		FogData fog = cir.getReturnValue();
+		dev.seedhorizon.Journal.fogStart = Math.min(fog.environmentalStart, fog.renderDistanceStart);
+		dev.seedhorizon.Journal.fogEnd = Math.min(fog.environmentalEnd, fog.renderDistanceEnd);
 		if (range <= 0) return;
 		// The haze of clear days would tint real chunks but not the ones behind them. Dense fog, as under water, stays.
 		if (fog.environmentalEnd >= 256) {

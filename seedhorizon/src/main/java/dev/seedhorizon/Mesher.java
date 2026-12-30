@@ -221,6 +221,7 @@ public final class Mesher {
 			int px = m.part % PARTS * PART, pz = m.part / PARTS * PART;
 			m.tops(px, pz);
 			for (int d : SIDES) m.walls(px, pz, d, skirt);
+			if (t.under != null) m.islands(px, pz);
 			if (t.hollow != null) m.caves(px, pz);
 			if (step <= SeedTerrain.CANOPY_STEP) m.bottom(px, pz);
 			if (m.layers > 0) {
@@ -234,6 +235,7 @@ public final class Mesher {
 		if (t.beyond != null) m.beyond();
 		if (m.trunks != null) m.trunks();
 		if (m.canes != null) m.canes();
+		if (m.chorus != null) m.chorus();
 		m.plants();
 		m.mesh.opaqueParts = new int[GROUPS * PARTS2 + 1];
 		m.mesh.opaque = m.finish(m.mesh.opaqueParts);
@@ -273,7 +275,7 @@ public final class Mesher {
 	}
 
 	/** Whether a column is solid at this height. One with caves in it does not count. */
-	private boolean massive(int i, int y) { return t.ground[i] != NONE && t.ground[i] > y && (t.hollow == null || t.hollow[i] == null); }
+	private boolean massive(int i, int y) { return t.ground[i] != NONE && t.ground[i] > y && (t.hollow == null || t.hollow[i] == null) && t.filled(i, y); }
 
 	private boolean leaf(int i, int y) {
 		int l = Math.floorDiv(y, step) - bottom;
@@ -368,7 +370,7 @@ public final class Mesher {
 				}
 				continue;
 			}
-			if (tree >= 0 && shapes[tree] != null || woods.strange(column)) continue;
+			if (tree >= 0 && shapes[tree] != null || woods.strange(column) || chorus != null && chorus.containsKey(p)) continue;
 			int c = (Math.floorDiv(Voxels.y(p), step) - bottom) * W * W + Voxels.z(p) / step * W + Voxels.x(p) / step;
 			if (left.addTo(c, 1) + 1 == Math.max(1, step * step * step * 3 / 10)) grid[c] = (short) (k + 1);
 		}
@@ -430,11 +432,20 @@ public final class Mesher {
 		int cane = -1;
 		if (step == 1 && Plants.bamboo() != null) for (int k = 0; k < v.looks.size(); k++) if (Looks.get(v.looks.getShort(k)).state().is(Blocks.BAMBOO)) cane = k;
 		if (cane >= 0) canes = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
+		var thin = new boolean[v.looks.size()];
+		for (int k = 0; k < thin.length; k++) if ((thin[k] = chorus(Looks.get(v.looks.getShort(k)))) && chorus == null) {
+			chorus = new Int2ShortOpenHashMap();
+			chorus.defaultReturnValue((short) -1);
+		}
 		for (int i = 0; i < n; i++) {
 			int p = v.pos.getInt(i);
 			short k = v.kind.getShort(i);
 			if (k == cane) {
 				canes.add(p);
+				continue;
+			}
+			if (thin[k]) {
+				chorus.put(p, k);
 				continue;
 			}
 			int c = (Math.floorDiv(Voxels.y(p), step) - lo) * W * W + Voxels.z(p) / step * W + Voxels.x(p) / step;
@@ -495,7 +506,7 @@ public final class Mesher {
 		int n = cell + DX[f] + DZ[f] * W, l = layer + DY[f];
 		if (l >= 0 && l < layers && grid[l * W * W + n] != 0) return false;
 		int y = (layer + bottom) * step;
-		return f == UP || t.ground[n] < (f == DOWN ? y : y + step);
+		return f == UP || (t.under == null ? t.ground[n] < (f == DOWN ? y : y + step) : !t.filled(n, f == DOWN ? y - step : y, f == DOWN ? y : y + step));
 	}
 
 	private void crowns(int px, int pz) {
@@ -639,6 +650,170 @@ public final class Mesher {
 		}
 		// Here a picture cannot repeat.
 		for (int i = d == UP ? high - 1 : 0; i < high; i++) full(d, x / 16f, y + i, z / 16f, (x + 3) / 16f, y + i + 1, (z + 3) / 16f, 0xFFFFFFFF, s.u0() + u * pixel, s.v0(), s.u0() + (u + 3) * pixel, d == UP ? s.v0() + 3 * low : s.v1(), light, look);
+	}
+
+	/** Plants and flowers of chorus: packed block position to kind. They are thinner than a block and grow into each other. */
+	private Int2ShortOpenHashMap chorus;
+
+	private static boolean chorus(Looks.Look look) { return look.state().is(Blocks.CHORUS_PLANT) || look.state().is(Blocks.CHORUS_FLOWER); }
+
+	private boolean flower(int kind) { return Looks.get(t.trees.looks.getShort(kind)).state().is(Blocks.CHORUS_FLOWER); }
+
+	/** Chorus as the game shows it: stems half a block wide with arms to those next to them, knobs on their sides, and flowers. */
+	private void chorus() {
+		int up = 1 << 20, size = N * step;
+		var bark = Looks.of(Blocks.CHORUS_PLANT).side();
+		for (var e : chorus.int2ShortEntrySet()) {
+			int p = e.getIntKey(), x = Voxels.x(p) - step, z = Voxels.z(p) - step, y = Voxels.y(p), kind = e.getShortValue();
+			if (x < 0 || z < 0 || x >= size || z >= size) continue;
+			part = z / (PART * step) * PARTS + x / (PART * step);
+			int cell = idx(x / step, z / step), bx = x * 16, by = y * 16, bz = z * 16;
+			float light = lightAt(cell, y);
+			if (flower(kind)) {
+				if (step >= 4 && chorus.containsKey(p - up)) blossom(bx, by, bz, (t.trees.tints.getInt(kind) & Voxels.LIVE) != 0, light);
+				else flower(bx, by, bz, (t.trees.tints.getInt(kind) & Voxels.LIVE) != 0, chorus.containsKey(p - up), light);
+				continue;
+			}
+			int below = chorus.get(p - up), g = t.ground[cell];
+			// In coarse cells the ground may lie a little lower than where the plant grows.
+			boolean stands = below < 0 && g != NONE && y - g < step && y - g > -step;
+			// An arm is half a block thick and at most one long. Once that is a quarter of a pixel, only the graphics card notices it.
+			if (small < 1) for (int d : SIDES) {
+				int o = p + DX[d] + (DZ[d] << 10), k = chorus.get(o);
+				if (k < 0) continue;
+				boolean further = d == EAST || d == SOUTH, inside = d == EAST ? x + 1 < size : d == SOUTH ? z + 1 < size : d == WEST ? x > 0 : z > 0, joined = inside && !flower(k);
+				// The arms of two plants are one piece.
+				if (joined && !further) continue;
+				int a = further ? 12 : 0, b = joined ? 20 : further ? 16 : 4;
+				boolean alongX = d == EAST || d == WEST;
+				int x0 = bx + (alongX ? a : 4), x1 = bx + (alongX ? b : 12), z0 = bz + (alongX ? 4 : a), z1 = bz + (alongX ? 12 : b);
+				for (int f = 0; f < 6; f++) if (f == UP || f == DOWN && step < 4 || f != DOWN && alongX == (f == NORTH || f == SOUTH)) {
+					if (step >= 4) {
+						if (f == UP) continue;
+						group = STEMS + side(f);
+					}
+					rod(f, x0, by + 4, z0, x1, by + 12, z1, bark, light);
+				}
+				group = -1;
+			}
+			if (step == 1) knobs(p, bx, by, bz, stands || below >= 0, bark, light);
+			if (below >= 0 && !flower(below)) continue;
+			int n = 1, over;
+			while ((over = chorus.get(p + n * up)) >= 0 && !flower(over)) n++;
+			int low = stands ? Math.min(y, g) * 16 : below >= 0 ? by : by + 4, high = by + n * 16 - (over < 0 ? 4 : step >= 4 ? -14 : 0);
+			// In one piece: where an arm begins, it hides what lies behind it.
+			for (int d : SIDES) rod(d, bx + 4, low, bz + 4, bx + 12, high, bz + 12, bark, light);
+			if (over < 0) rod(UP, bx + 4, low, bz + 4, bx + 12, high, bz + 12, bark, light);
+			if (!stands && below < 0) rod(DOWN, bx + 4, low, bz + 4, bx + 12, high, bz + 12, bark, light);
+		}
+	}
+
+	/** What the game lets chance choose for each side of a plant that nothing grows from: 0 is flat, 1 a wide knob, 2 a small one that stands out more. */
+	private static int knob(int side, int chance) {
+		return switch (side) {
+			case NORTH -> 0x00121;
+			case EAST -> 0x12100;
+			case SOUTH -> 0x21001;
+			case WEST -> 0x10012;
+			case UP -> 0x00112;
+			default -> 0x12100;
+		} >> (4 - chance) * 4 & 15;
+	}
+
+	/** Like the leaves behind other leaves they are only drawn from near: beyond it, a knob is less than half a pixel. */
+	private void knobs(int p, int bx, int by, int bz, boolean stands, Looks.Sprite bark, float light) {
+		int chance = -1;
+		group = INSIDE;
+		for (int d = 0; d < 6; d++) {
+			if (d == DOWN ? stands : chorus.containsKey(p + DX[d] + (DZ[d] << 10) + DY[d] * (1 << 20))) continue;
+			if (chance < 0) chance = chance(net.minecraft.util.Mth.getSeed(Voxels.x(p) - step + originX, Voxels.y(p), Voxels.z(p) - step + originZ));
+			int k = knob(d, chance);
+			if (k == 0) continue;
+			int in = 3 + k, out = 16 - in, deep = 4 - k;
+			int x0 = bx + (DX[d] < 0 ? deep : DX[d] > 0 ? 12 : in), x1 = bx + (DX[d] < 0 ? 4 : DX[d] > 0 ? 12 + k : out);
+			int y0 = by + (DY[d] < 0 ? deep : DY[d] > 0 ? 12 : in), y1 = by + (DY[d] < 0 ? 4 : DY[d] > 0 ? 12 + k : out);
+			int z0 = bz + (DZ[d] < 0 ? deep : DZ[d] > 0 ? 12 : in), z1 = bz + (DZ[d] < 0 ? 4 : DZ[d] > 0 ? 12 + k : out);
+			for (int f = 0; f < 6; f++) if (DX[f] + DX[d] != 0 || DY[f] + DY[d] != 0 || DZ[f] + DZ[d] != 0) rod(f, x0, y0, z0, x1, y1, z1, bark, light);
+		}
+		group = -1;
+	}
+
+	/** The choice the game makes for a block with this seed: every side asks a random source of the same new seed. */
+	private static int chance(long seed) {
+		var random = net.minecraft.util.RandomSource.create(seed);
+		random.setSeed(random.nextLong());
+		return random.nextInt(5);
+	}
+
+	private static int side(int face) { return face == SIDES[0] ? 0 : face == SIDES[1] ? 1 : face == SIDES[2] ? 2 : 3; }
+
+	/** From afar the stem goes on to the top of its flower. How much wider that is can only be seen as far as trunks. */
+	private void blossom(int bx, int by, int bz, boolean live, float light) {
+		var best = outer(live, UP);
+		var s = best == null ? Looks.of(Blocks.CHORUS_PLANT).side() : Looks.sprite(best.sprite());
+		for (int i = 0; i < 4; i++) {
+			group = STEMS + i;
+			rod(SIDES[i], bx + 1, by + 1, bz + 1, bx + 15, by + 15, bz + 15, s, light);
+		}
+		group = -1;
+		rod(UP, bx + 1, by + 1, bz + 1, bx + 15, by + 15, bz + 15, s, light);
+	}
+
+	private static Form.Face[] blooms(boolean live) { return Form.of(Blocks.CHORUS_FLOWER.defaultBlockState().setValue(net.minecraft.world.level.block.ChorusFlowerBlock.AGE, live ? 0 : 5)).faces(); }
+
+	/** The largest face of a flower on one side. */
+	private static Form.Face outer(boolean live, int side) {
+		Form.Face best = null;
+		int most = 0;
+		for (var f : blooms(live)) {
+			int area = f.side() != side ? 0 : Math.max(1, f.x1() - f.x0()) * Math.max(1, f.y1() - f.y0()) * Math.max(1, f.z1() - f.z0());
+			if (area <= most) continue;
+			most = area;
+			best = f;
+		}
+		return best;
+	}
+
+	private void flower(int bx, int by, int bz, boolean live, boolean stands, float light) {
+		if (step == 1) {
+			for (var f : blooms(live)) if (!stands || f.side() != DOWN || f.y0() > 0) rod(f.side(), bx + f.x0(), by + f.y0(), bz + f.z0(), bx + f.x1(), by + f.y1(), bz + f.z1(), Looks.sprite(f.sprite()), light);
+			return;
+		}
+		for (int d = 0; d < 6; d++) {
+			var best = outer(live, d);
+			if (best != null && (d != DOWN || !stands && step < 4)) rod(d, bx + 1, by + 1, bz + 1, bx + 15, by + 15, bz + 15, Looks.sprite(best.sprite()), light);
+		}
+	}
+
+	/** One side of a box in sixteenths of a block. It shows the part of the picture that lies there in its block. */
+	private void rod(int face, int x0, int y0, int z0, int x1, int y1, int z1, Looks.Sprite s, float light) {
+		boolean flat = face == UP || face == DOWN, alongZ = face == WEST || face == EAST;
+		if (!flat && y1 <= y0) return;
+		mesh.minY = Math.min(mesh.minY, Math.floorDiv(y0, 16));
+		mesh.maxY = Math.max(mesh.maxY, -Math.floorDiv(-y1, 16));
+		mesh.tops[part] = Math.max(mesh.tops[part], -Math.floorDiv(-y1, 16));
+		if (layout.compact) {
+			compact(face, x0, y0, z0, x1, y1, z1, 0xFFFFFF, new Looks.Sprite(s.u0(), s.v0(), s.u1(), s.v1(), s.average(), s.log2(), Looks.STILL), light, FINE);
+			return;
+		}
+		var look = Looks.of(Blocks.CHORUS_PLANT);
+		if (step > 1) {
+			full(face, x0 / 16f, y0 / 16f, z0 / 16f, x1 / 16f, y1 / 16f, z1 / 16f, Looks.overWhite(s.average()) | 0xFF000000, Looks.whiteU, Looks.whiteV, Looks.whiteU, Looks.whiteV, light, look);
+			return;
+		}
+		// Here a picture cannot repeat, so each block gets its own face.
+		float w = (s.u1() - s.u0()) / 16, h = (s.v1() - s.v0()) / 16;
+		int a0 = alongZ ? z0 : x0, a1 = alongZ ? z1 : x1, b0 = flat ? z0 : y0, b1 = flat ? z1 : y1;
+		for (int b = b0, nb; b < b1; b = nb) {
+			nb = Math.min(b1, Math.floorDiv(b, 16) * 16 + 16);
+			for (int a = a0, na; a < a1; a = na) {
+				na = Math.min(a1, Math.floorDiv(a, 16) * 16 + 16);
+				int l = Math.floorMod(a, 16), r = l + na - a, u = Math.floorMod(b, 16), o = u + nb - b;
+				boolean back = face == EAST || face == NORTH;
+				float u0 = s.u0() + (back ? 16 - r : l) * w, u1 = s.u0() + (back ? 16 - l : r) * w, v0 = s.v0() + (face == UP ? u : 16 - o) * h, v1 = s.v0() + (face == UP ? o : 16 - u) * h;
+				full(face, (alongZ ? x0 : a) / 16f, (flat ? y0 : b) / 16f, (alongZ ? a : flat ? b : z0) / 16f, (alongZ ? x1 : na) / 16f, (flat ? y1 : nb) / 16f, (alongZ ? na : flat ? nb : z1) / 16f, 0xFFFFFFFF, u0, v0, u1, v1, light, look);
+			}
+		}
 	}
 
 	private boolean inCrown(int p) {
@@ -1129,6 +1304,121 @@ public final class Mesher {
 		return rock(i, g, y);
 	}
 
+	/** Islands that float: their sides as far as they go, and what one sees from below. */
+	private void islands(int px, int pz) {
+		for (int d : SIDES) cliffs(px, pz, d);
+		boolean[] done = new boolean[PART * PART];
+		for (int z = 0; z < PART; z++) for (int x = 0; x < PART; x++) {
+			int i = idx(px + x, pz + z);
+			if (t.ground[i] == NONE || t.under[i] == NONE) continue;
+			short[] more = t.deeper.get(i);
+			for (int k = 0; more != null && k < more.length; k += 2) {
+				level(UP, px + x, pz + z, 1, 1, more[k], i, 0);
+				level(DOWN, px + x, pz + z, 1, 1, more[k + 1], i, 0);
+			}
+			if (done[z * PART + x]) continue;
+			int y = t.under[i], w = 1, h = 1, key = soft ? key(DOWN, i, y - 1) : 0;
+			while (w < run && x + w < PART && evenA(key) && !done[z * PART + x + w] && sameBelow(i, i + w, key)) w++;
+			grow:
+			while (h < run && z + h < PART && evenB(key)) {
+				for (int k = 0; k < w; k++) if (done[(z + h) * PART + x + k] || !sameBelow(i, i + h * W + k, key)) break grow;
+				h++;
+			}
+			for (int a = 0; a < h; a++) for (int b = 0; b < w; b++) done[(z + a) * PART + x + b] = true;
+			level(DOWN, px + x, pz + z, w, h, y, i, key);
+		}
+	}
+
+	private boolean sameBelow(int a, int b, int key) {
+		return t.ground[b] != NONE && t.under[a] == t.under[b] && t.topLook[a] == t.topLook[b] && t.sideLook[a] == t.sideLook[b] && t.sideColor[a] == t.sideColor[b] && (!soft || key(DOWN, b, t.under[b] - 1) == key);
+	}
+
+	private void level(int face, int x, int z, int w, int h, int y, int i, int key) {
+		var look = Looks.get(step < 4 ? t.sideLook[i] : t.topLook[i]);
+		if (step < 4) look = Looks.of(look.deep());
+		corners = key;
+		smooth = key != 0;
+		quad(face, x * step, y, z * step, (x + w) * step, y, (z + h) * step, step < 4 ? 0xFFFFFF : ratio(t.sideColor[i], look.topColor()), step < 4 ? look.side() : look.top(), 15, 0, look);
+		smooth = false;
+	}
+
+	/** Free parts of one side of a cell: top of the layer they belong to, upper and lower end. */
+	private int[] open = new int[24], next = new int[24];
+
+	/** beside: the cell on that side, or -1 where the tile ends. There the whole side is needed: the next one may have bigger cells, or be bent another way. */
+	private int[] open(int i, int beside, int[] out) {
+		short[] more = t.deeper.get(i);
+		int n = 0;
+		for (int k = -2; k < (more == null ? 0 : more.length); k += 2) {
+			int top = k < 0 ? t.ground[i] : more[k], low = k < 0 ? t.under[i] : more[k + 1];
+			for (int to = top; to > low; ) {
+				while (beside >= 0 && to > low && t.ground[beside] != NONE && to <= t.ground[beside] && t.filled(beside, to - 1)) to = Math.max(low, ends(beside, to - 1));
+				if (to <= low) break;
+				int from = beside < 0 || t.ground[beside] == NONE ? low : Math.max(low, begins(beside, to - 1));
+				if (n + 4 > out.length) out = Arrays.copyOf(out, n * 2);
+				out[n++] = top;
+				out[n++] = to;
+				out[n++] = from;
+				to = from;
+			}
+		}
+		out = n + 1 > out.length ? Arrays.copyOf(out, n + 1) : out;
+		out[n] = Integer.MIN_VALUE;
+		return out;
+	}
+
+	/** The lowest block of the layer a block belongs to. */
+	private int ends(int i, int y) {
+		if (t.under[i] == NONE) return Integer.MIN_VALUE;
+		if (y >= t.under[i]) return t.under[i];
+		short[] more = t.deeper.get(i);
+		for (int k = 0; k < more.length; k += 2) if (y >= more[k + 1]) return more[k + 1];
+		return Integer.MIN_VALUE;
+	}
+
+	/** The top of the next layer below an open block. */
+	private int begins(int i, int y) {
+		if (y >= t.ground[i]) return t.ground[i];
+		short[] more = t.deeper.get(i);
+		if (more != null) for (int k = 0; k < more.length; k += 2) if (y >= more[k]) return more[k];
+		return Integer.MIN_VALUE;
+	}
+
+	private static boolean same(int[] a, int[] b) {
+		for (int k = 0; ; k++) {
+			if (a[k] != b[k]) return false;
+			if (a[k] == Integer.MIN_VALUE) return true;
+		}
+	}
+
+	private void cliffs(int px, int pz, int d) {
+		boolean alongZ = d == WEST || d == EAST;
+		int along = alongZ ? W : 1, out = DX[d] + DZ[d] * W;
+		for (int a = 0; a < PART; a++) for (int b = 0; b < PART; b++) {
+			int x = px + (alongZ ? a : b), z = pz + (alongZ ? b : a), i = idx(x, z), run = 1;
+			if (t.ground[i] == NONE || t.under[i] == NONE) continue;
+			boolean edge = x + DX[d] < 0 || z + DZ[d] < 0 || x + DX[d] >= N || z + DZ[d] >= N;
+			open = open(i, edge ? -1 : i + out, open);
+			if (open[0] == Integer.MIN_VALUE) continue;
+			while (run < this.run && b + run < PART) {
+				int o = i + run * along;
+				if (t.ground[o] == NONE || t.under[o] == NONE || t.topLook[o] != t.topLook[i] || t.sideLook[o] != t.sideLook[i] || t.topColor[o] != t.topColor[i] || t.sideColor[o] != t.sideColor[i]) break;
+				next = open(o, edge ? -1 : o + out, next);
+				if (!same(open, next)) break;
+				boolean shade = true;
+				for (int k = 0; soft && shade && open[k] != Integer.MIN_VALUE; k += 3) shade = sameShade(d, i + out, o + out, open[k + 2], open[k + 1]);
+				if (!shade) break;
+				run++;
+			}
+			b += run - 1;
+			for (int k = 0; open[k] != Integer.MIN_VALUE; k += 3) {
+				cutHigh = open[k + 1];
+				wall(d, x, z, i, run, alongZ, open[k], open[k + 2], lightAt(i + out, Math.max(open[k + 2], open[k + 1] - 3)));
+			}
+			cutHigh = Integer.MAX_VALUE;
+		}
+	}
+
 	/** Part of a wall that is really there: from the lower to the upper height. */
 	private int cutLow = Integer.MIN_VALUE, cutHigh = Integer.MAX_VALUE;
 
@@ -1150,7 +1440,7 @@ public final class Mesher {
 		boolean alongZ = d == WEST || d == EAST;
 		for (int a = 0; a < PART; a++) for (int b = 0; b < PART; b++) {
 			int x = px + (alongZ ? a : b), z = pz + (alongZ ? b : a), i = idx(x, z), foot = foot(x, z, d, skirt), n = idx(x + DX[d], z + DZ[d]), along = alongZ ? W : 1;
-			if (foot == NONE) continue;
+			if (foot == NONE || t.under != null && t.under[i] != NONE) continue;
 			int y = t.ground[i], run = 1;
 			boolean hollow = t.hollow != null && t.hollow[i] != null;
 			// A high wall is one piece, so take the light near its top. The foot may be deep in water or a cave.
@@ -1250,7 +1540,8 @@ public final class Mesher {
 				int up = low + 1;
 				// Far below the edge there are only skirts nobody gets to see.
 				if (low < wet) while (up < wet && evenB(corners) && key(d, n, up) == corners) up++;
-				else if (low < wet + SHADED || low >= y1 - SHADED) while (up < y1 && evenB(corners) && key(d, n, up) == corners) up++;
+				// The sides of islands are open all the way down.
+				else if (t.under != null || low < wet + SHADED || low >= y1 - SHADED) while (up < y1 && evenB(corners) && key(d, n, up) == corners) up++;
 				else up = Math.max(up, y1 - SHADED);
 				quad(d, x0, low, z0, x1, up, z1, tint, s, li, flags, look);
 				low = up;
@@ -1267,7 +1558,7 @@ public final class Mesher {
 
 	/** Whether two columns of a wall look the same, so that they can be one. */
 	private boolean sameShade(int d, int a, int b, int foot, int top) {
-		for (int y = Math.max(foot, top - 2 * SHADED); y < top; y++) {
+		for (int y = t.under != null ? foot : Math.max(foot, top - 2 * SHADED); y < top; y++) {
 			int k = key(d, a, y);
 			if (!evenA(k) || k != key(d, b, y)) return false;
 		}
@@ -1276,7 +1567,7 @@ public final class Mesher {
 
 	private boolean solid(int cell, int y) {
 		int g = t.ground[cell];
-		if (g != NONE && y < g) return t.hollow == null || !inCave(cell, y);
+		if (g != NONE && y < g && t.filled(cell, y)) return t.hollow == null || !inCave(cell, y);
 		return treeAt(cell, y);
 	}
 
@@ -1332,12 +1623,14 @@ public final class Mesher {
 	/** Bright corners are joined by the diagonal, or the shadow would be a zigzag. */
 	private int turn(int face) {
 		if (!smooth) return 0;
-		int sum = 0;
+		int sum = 0, open = 0;
 		for (int c = 0; c < 4; c++) {
 			int l = lightOf(face, corner(face, c), 0), v = (2 + (l >> 6)) * (l & 63);
 			sum += (c & 1) == 0 ? v : -v;
+			open += (c & 1) == 0 ? l >> 6 : -(l >> 6);
 		}
-		return sum < 0 ? 1 : 0;
+		// Without a sky there is no light to tell them apart.
+		return sum < 0 || sum == 0 && open < 0 ? 1 : 0;
 	}
 
 	private void water(int px, int pz) {

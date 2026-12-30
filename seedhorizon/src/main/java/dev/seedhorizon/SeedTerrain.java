@@ -161,6 +161,7 @@ public final class SeedTerrain {
 		coarse = density == null ? null : coarse(density);
 		base = density == null ? null : withoutCaves();
 		holes = density != null && slope != 0;
+		floats = density != null && slope == 0 && !hasWater && !level.type().hasCeiling();
 		var dug = new java.util.HashSet<java.util.List<Object>>();
 		for (var b : gen.getBiomeSource().possibleBiomes()) {
 			var list = new java.util.ArrayList<Object>();
@@ -209,6 +210,8 @@ public final class SeedTerrain {
 	}
 
 	long seed() { return seed; }
+	/** Tells tiles that were kept apart from those of other worlds, and from older ones of islands without a lower side. */
+	long stamp() { return floats ? seed ^ 0x49534C45L : seed; }
 
 	/** Takes over whether structures are wanted. */
 	synchronized void structures() {
@@ -1131,6 +1134,56 @@ public final class SeedTerrain {
 		}
 	}
 
+	/** Whether land floats in the void, so that one can see its lower side. */
+	final boolean floats;
+	/** From bigger cells on an island is as thick as a cell, which is not far off. */
+	private static final int FLOATS = 16;
+
+	/** Looks for the lower side of islands and for further ones below, in the same samples in which their tops were found. */
+	private void below(TileData t, int ox, int oz, int step) {
+		int g = step == 1 ? 4 : Math.max(8, step * 2), sy = step == 1 ? nearSy : step >= 16 && height <= 128 ? 2 * this.sy : this.sy;
+		var f = step == 1 ? density : step <= TREE_STEP ? base : coarse;
+		int cx = Math.floorDiv(ox, g) * g, cz = Math.floorDiv(oz, g) * g, sx = (ox + (W - 1) * step - cx) / g + 2, sz = (oz + (W - 1) * step - cz) / g + 2, layers = height / sy;
+		float[][] d = new float[layers][];
+		java.util.Arrays.fill(t.under = new short[W * W], NONE);
+		var more = new it.unimi.dsi.fastutil.shorts.ShortArrayList();
+		for (int z = 0; z < W; z++) {
+			if (LodManager.unwanted()) throw new java.util.concurrent.CancellationException();
+			for (int x = 0; x < W; x++) {
+				int i = z * W + x, y = t.ground[i];
+				if (y == NONE || y <= minY) continue;
+				int dx = ox + x * step - cx, dz = oz + z * step - cz, at = dz / g * sx + dx / g, k = Math.min(layers - 1, (y - 1 - minY) / sy), last = y;
+				float fx = dx % g / (float) g, fz = dz % g / (float) g, above = k + 1 < layers ? at(d, f, k + 1, cx, cz, sx, sz, g, sy, at, fx, fz) : -1;
+				boolean solid = true;
+				more.clear();
+				for (; k >= 0; k--) {
+					float v = at(d, f, k, cx, cz, sx, sz, g, sy, at, fx, fz);
+					if (solid && v <= 0) {
+						int low = above <= 0 ? last - 1 : minY + k * sy + (int) Math.floor(sy * -v / (above - v)) + 1;
+						more.add((short) (last = Math.min(low, last - 1)));
+						solid = false;
+					} else if (!solid && v > 0) {
+						int top = minY + k * sy + (int) Math.ceil(sy * v / (v - above) - 1e-3);
+						if (top < last) more.add((short) (last = top));
+						else more.removeShort(more.size() - 1);
+						solid = true;
+					}
+					above = v;
+				}
+				if (solid) more.add((short) Math.min(minY, last - 1));
+				t.under[i] = more.getShort(0);
+				if (more.size() > 1) t.deeper.put(i, java.util.Arrays.copyOfRange(more.toShortArray(), 1, more.size()));
+			}
+		}
+	}
+
+	private float at(float[][] d, DensityFunction f, int k, int cx, int cz, int sx, int sz, int g, int sy, int i, float fx, float fz) {
+		// Several layers at once cost little more than one.
+		if (d[k] == null) sample(d, f, Math.max(0, k - 3), k + 1, cx, cz, sx, sz, g, sy, false);
+		float[] l = d[k];
+		return (l[i] * (1 - fx) + l[i + 1] * fx) * (1 - fz) + (l[i + sx] * (1 - fx) + l[i + sx + 1] * fx) * fz;
+	}
+
 	/** Fills in layers from low up to, but without, high. */
 	private void sample(float[][] d, DensityFunction f, int low, int high, int cx, int cz, int sx, int sz, int g, int sy, boolean level) {
 		if (high <= low) return;
@@ -1292,6 +1345,7 @@ public final class SeedTerrain {
 		}
 		System.arraycopy(h, 0, t.ground, 0, h.length);
 		clock = Cost.SHAPE.since(clock);
+		if (floats && step <= FLOATS) below(t, ox, oz, step);
 		if (hollow) lake = caves(t, ox, oz, step, deep ? tunnels : caves);
 		if (hollow && deep && step == 1) cellars(t, x0, z0);
 		if (hollow) clock = Cost.CAVES.since(clock);

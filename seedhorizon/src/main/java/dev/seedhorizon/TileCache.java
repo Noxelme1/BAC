@@ -301,7 +301,7 @@ final class TileCache implements AutoCloseable {
 		var plants = d.trees.plants;
 		int grown = plants == null ? 0 : plants.size();
 		var soil = d.trees.soil;
-		var b = ByteBuffer.allocate(80 + (soil == null ? 0 : soil.size() * 6 + soil.looks.size() * 6) + over + grown * 6 + (plants == null ? 0 : plants.looks.size() * 8) + faces * 4 + cells * 34 + trees * 6 + kinds * 6 + (d.bands == null ? 0 : d.bands.length * 2) + (d.hollow == null ? 0 : cells * 2 + spans * 4));
+		var b = ByteBuffer.allocate(80 + (soil == null ? 0 : soil.size() * 6 + soil.looks.size() * 6) + over + grown * 6 + (plants == null ? 0 : plants.looks.size() * 8) + faces * 4 + cells * 34 + trees * 6 + kinds * 6 + (d.bands == null ? 0 : d.bands.length * 2) + (d.hollow == null ? 0 : cells * 2 + spans * 4) + (d.under == null ? 0 : cells * 2 + 4 + d.deeper.values().stream().mapToInt(c -> 8 + c.length * 2).sum()));
 		var p = new Palette();
 		// Differences to the neighbour pack better.
 		for (short[] a : new short[][]{d.ground, d.water}) {
@@ -319,7 +319,19 @@ final class TileCache implements AutoCloseable {
 		for (int i = 0; i < kinds; i++) b.putShort(p.of(d.trees.looks.getShort(i))).putInt(d.trees.tints.getInt(i));
 		for (int i = 0; i < trees; i++) b.putInt(d.trees.pos.getInt(i));
 		for (int i = 0; i < trees; i++) b.putShort(d.trees.kind.getShort(i));
-		b.put((byte) ((d.crown != null ? 1 : 0) | (d.hollow != null ? 2 : 0) | (d.light != null ? 4 : 0) | (d.beyond != null ? 8 : 0)));
+		b.put((byte) ((d.crown != null ? 1 : 0) | (d.hollow != null ? 2 : 0) | (d.light != null ? 4 : 0) | (d.beyond != null ? 8 : 0) | (d.under != null ? 16 : 0)));
+		if (d.under != null) {
+			short last = 0;
+			for (short v : d.under) {
+				b.putShort((short) (v - last));
+				last = v;
+			}
+			b.putInt(d.deeper.size());
+			for (var e : d.deeper.int2ObjectEntrySet()) {
+				b.putInt(e.getIntKey()).putInt(e.getValue().length);
+				for (short v : e.getValue()) b.putShort(v);
+			}
+		}
 		if (d.crown != null) {
 			for (int v : d.crown) b.putInt(v);
 			for (int v : d.crownMore) b.putInt(v);
@@ -418,6 +430,17 @@ final class TileCache implements AutoCloseable {
 		for (int i = 0; i < trees; i++) d.trees.pos.add(b.getInt());
 		for (int i = 0; i < trees; i++) d.trees.kind.add(b.getShort());
 		int has = b.get(), cells = d.ground.length;
+		if ((has & 16) != 0) {
+			d.under = new short[cells];
+			short last = 0;
+			for (int i = 0; i < cells; i++) d.under[i] = last += b.getShort();
+			for (int n = b.getInt(); n > 0; n--) {
+				int i = b.getInt();
+				short[] c = new short[count(b, 2)];
+				for (int k = 0; k < c.length; k++) c[k] = b.getShort();
+				d.deeper.put(i, c);
+			}
+		}
 		if ((has & 1) != 0) {
 			d.crown = new int[cells];
 			d.crownMore = new int[cells];

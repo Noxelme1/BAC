@@ -155,6 +155,9 @@ public final class Config {
 		return Math.max(2, Math.round(rows / 360f)) * 360 / (2 * .7002f * 64 * pixels);
 	}
 
+	/** For the problem report. */
+	String text() { return GSON.toJson(this); }
+
 	public void save() {
 		try {
 			Files.writeString(FILE, GSON.toJson(this));

@@ -78,6 +78,7 @@ public class SettingsScreen extends Screen {
 				toggle("auto", c.auto, v -> c.auto = v);
 				toggle("refine", c.refine, v -> c.refine = v);
 				toggle("force_vulkan", c.forceVulkan, v -> c.forceVulkan = v);
+				report();
 				if (Config.DIRECT) toggle("direct_present", c.directPresent, v -> c.directPresent = v);
 			}
 			case "terrain" -> {
@@ -147,6 +148,14 @@ public class SettingsScreen extends Screen {
 
 	private void toggle(String key, boolean value, Consumer<Boolean> set) {
 		cycle(key, List.of(true, false), value, v -> v ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF, set);
+	}
+
+	private void report() {
+		addRenderableWidget(Button.builder(text("log"), b -> {
+			b.active = false;
+			SeedHorizon.report(null);
+		}).tooltip(Tooltip.create(text("log.tip"))).bounds(x(), y(), 150, 20).build());
+		row++;
 	}
 
 	private <T> void cycle(String key, List<T> values, T value, Function<T, Component> name, Consumer<T> set) {

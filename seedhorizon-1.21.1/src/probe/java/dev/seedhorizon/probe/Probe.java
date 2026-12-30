@@ -31,7 +31,7 @@ public class Probe {
 
 	public Probe() { NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick(Minecraft.getInstance())); }
 
-	private static void say(String s) { System.out.println("PROBE " + s); }
+	static void say(String s) { System.out.println("PROBE " + s); }
 
 	private void tick(Minecraft mc) {
 		if (!options) {
@@ -107,6 +107,11 @@ public class Probe {
 			next(mc);
 			return;
 		}
+		if (hole) {
+			if (hole = Hole.tick(mc)) return;
+			next(mc);
+			return;
+		}
 		if (ab >= 0) {
 			ab(mc);
 			return;
@@ -124,6 +129,13 @@ public class Probe {
 		if (done && ticks < Integer.getInteger("probe.least", 200)) return;
 		say("spot " + SPOTS[spot] + ": " + SeedHorizon.status() + ", " + mc.getFps() + " fps, filled after " + SeedHorizon.filledAfter + " s, ready after " + SeedHorizon.readyAfter + " s, chunks " + mc.level.getChunkSource().getLoadedChunksCount());
 		if (lods != null) say(lods.shown());
+		try {
+			var map = Class.forName("dev.seedhorizon.LodRenderer").getDeclaredMethod("map");
+			map.setAccessible(true);
+			for (String line : ((String) map.invoke(null)).split("\n")) say("map " + line);
+		} catch (ReflectiveOperationException e) {
+			say("map " + e);
+		}
 		if (SPOTS[spot].split(",").length > 5) say("dark " + SPOTS[spot] + " at height " + (int) mc.player.getY() + ": " + open(mc.player.blockPosition()) + " of 49 chunks around show distant land");
 		Screenshot.grab(mc.gameDirectory, "probe-" + spot + ".png", mc.getMainRenderTarget(), c -> {});
 		if (Boolean.getBoolean("probe.foliage")) {
@@ -134,6 +146,10 @@ public class Probe {
 		}
 		if (Boolean.getBoolean("probe.ab")) {
 			ab = 0;
+			return;
+		}
+		if (SPOTS[spot].endsWith(",dig")) {
+			hole = true;
 			return;
 		}
 		next(mc);
@@ -156,6 +172,7 @@ public class Probe {
 		next(mc);
 	}
 
+	private boolean hole;
 	private int ab = -1;
 	private long fps;
 
@@ -194,7 +211,11 @@ public class Probe {
 		var at = named ? place(mc, p[5]) : net.minecraft.core.BlockPos.ZERO;
 		double x = Double.parseDouble(p[0]) + at.getX(), y = Double.parseDouble(p[1]) + at.getY(), z = Double.parseDouble(p[2]) + at.getZ();
 		float yaw = Float.parseFloat(p[3]), pitch = Float.parseFloat(p[4]);
+		int clicks = p.length > 5 && !named ? Integer.parseInt(p[5]) : 0;
+		dev.seedhorizon.Zoom.key().setDown(clicks != 0);
+		if (clicks != 0) dev.seedhorizon.Zoom.wheel(clicks);
 		var server = mc.getSingleplayerServer();
+		var level = p.length > 6 ? server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(p[6]))) : server.overworld();
 		var id = mc.player.getUUID();
 		mc.options.hideGui = true;
 		server.execute(() -> {
@@ -207,7 +228,7 @@ public class Probe {
 				s.setGameMode(GameType.SPECTATOR);
 				s.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION, -1));
 			}
-			s.teleportTo(server.overworld(), x, y, z, yaw, pitch);
+			s.teleportTo(level, x, y, z, yaw, pitch);
 		});
 	}
 

@@ -80,12 +80,14 @@ public class SeedHorizon implements ClientModInitializer {
 		FlySpeed.init();
 		Zoom.init();
 		Overlay.init();
+		Journal.init();
 		if (IRIS) IrisCompat.init();
 		ClientChunkEvents.CHUNK_LOAD.register(SeedHorizon::loaded);
 		ClientChunkEvents.CHUNK_UNLOAD.register(SeedHorizon::unloaded);
 		// Nothing is being drawn yet, so tiles can be uploaded.
 		LevelExtractionEvents.END_EXTRACTION.register(c -> {
 			follow(Minecraft.getInstance().level);
+			Journal.frame(active() ? lods : null, c.levelState().cameraRenderState.pos);
 			if (lods == null || !Config.INSTANCE.enabled) return;
 			long t0 = System.nanoTime();
 			layout(level.dimensionType().hasSkyLight());
@@ -163,7 +165,32 @@ public class SeedHorizon implements ClientModInitializer {
 			if (!remote) ServerSeed.say("own_world");
 			else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 			return 1;
-		})))); });
+		}))).then(ClientCommands.literal("log").executes(c -> report(null)).then(ClientCommands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
+	}
+
+	/** Writes the problem report and tells the player where it is. A click opens it. */
+	public static int report(String note) {
+		Component says;
+		try {
+			var file = Journal.save(note);
+			says = Component.translatable("seedhorizon.log.saved", Component.literal(file.getFileName().toString()).withStyle(s -> s.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenFile(file))));
+		} catch (Exception e) {
+			LOG.warn("Could not write the problem report", e);
+			says = Component.translatable("seedhorizon.log.failed");
+		}
+		var p = Minecraft.getInstance().player;
+		if (p != null) p.sendSystemMessage(says);
+		return 1;
+	}
+
+	/** For the problem report. */
+	static String card() {
+		var d = RenderSystem.getDevice().getDeviceInfo();
+		return "%s, %s, %s, %s".formatted(d.name(), d.vendorName(), d.driverInfo(), d.backendName());
+	}
+
+	static String mods() {
+		return FabricLoader.getInstance().getAllMods().stream().filter(m -> m.getContainingMod().isEmpty()).map(m -> m.getMetadata().getId() + " " + m.getMetadata().getVersion().getFriendlyString()).sorted().collect(java.util.stream.Collectors.joining("\n"));
 	}
 
 	/** What /bigahhhchunks answers. */
@@ -391,7 +418,7 @@ public class SeedHorizon implements ClientModInitializer {
 			closeFar();
 			farDimension = l.to;
 			farExplored = new Explored(directory(server, l.to));
-			farLods = new LodManager(terrain, farExplored, terrain == null ? null : new TileCache(directory(server, l.to), terrain.seed()));
+			farLods = new LodManager(terrain, farExplored, terrain == null ? null : new TileCache(directory(server, l.to), terrain.stamp()));
 		}
 		farLods.setLayout(style(there.dimensionType().hasSkyLight(), PortalRenderer.packed()));
 		return farLods;
@@ -453,7 +480,7 @@ public class SeedHorizon implements ClientModInitializer {
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
 		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
-		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.seed()));
+		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
 	}
 
 	private static Path directory(MinecraftServer server, ResourceKey<Level> dimension) { return folder(server).resolve(Explored.fileName(dimension.identifier().toString())); }

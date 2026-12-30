@@ -133,6 +133,11 @@ public class Probe implements ClientModInitializer {
 			Speed.start(mc, SPOTS[spot]);
 			return;
 		}
+		if (hole) {
+			if (hole = Hole.tick(mc)) return;
+			next(mc);
+			return;
+		}
 		if (ab >= 0) {
 			ab(mc);
 			return;
@@ -150,6 +155,13 @@ public class Probe implements ClientModInitializer {
 		if (done && ticks < Integer.getInteger("probe.least", 200)) return;
 		say("spot " + SPOTS[spot] + ": " + SeedHorizon.status() + ", " + mc.getFps() + " fps, filled after " + SeedHorizon.filledAfter + " s, ready after " + SeedHorizon.readyAfter + " s, chunks " + mc.level.getChunkSource().getLoadedChunksCount());
 		if (lods != null) say(lods.shown());
+		try {
+			var map = Class.forName("dev.seedhorizon.LodRenderer").getDeclaredMethod("map");
+			map.setAccessible(true);
+			for (String line : ((String) map.invoke(null)).split("\n")) say("map " + line);
+		} catch (ReflectiveOperationException e) {
+			say("map " + e);
+		}
 		if (SPOTS[spot].split(",").length > 5) say("dark " + SPOTS[spot] + " at height " + (int) mc.player.getY() + ": " + open(mc.player.blockPosition()) + " of 49 chunks around show distant land");
 		if (Boolean.getBoolean("probe.guess")) Guess.compare(mc.getSingleplayerServer().overworld());
 		if (Boolean.getBoolean("probe.remote")) inside(lods);
@@ -163,6 +175,10 @@ public class Probe implements ClientModInitializer {
 		}
 		if (Boolean.getBoolean("probe.ab")) {
 			ab = 0;
+			return;
+		}
+		if (SPOTS[spot].endsWith(",dig")) {
+			hole = true;
 			return;
 		}
 		if (Speed.wanted()) Speed.start(mc, SPOTS[spot]);
@@ -238,6 +254,7 @@ public class Probe implements ClientModInitializer {
 		next(mc);
 	}
 
+	private boolean hole;
 	private int ab = -1;
 	private long fps;
 

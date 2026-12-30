@@ -459,7 +459,49 @@ public final class LodManager implements AutoCloseable {
 		return out + "all " + (sum >> 20) + " MB, on the card " + (memory >> 20) + " MB";
 	}
 
-	/** Improvements that are still to come and do not hold up anything. */
+	/** For the problem report, once a second. */
+	String report() {
+		if (view == null) return "not begun";
+		return Journal.line("zoom %.1f speed %.0f | in picture %d beside %d | missing %d unfinished %d extra %d to improve %d, queue %d + %d wanted, %d at work, %d uploads waiting | reach %.0f of %.0f, strip %.2f, detail x%.2f x%.2f, room %.2f | %d tiles, %d chosen, %d MB on the card, %d MB free there",
+			zoom(), speed, inPicture, atEdge, missing, unfinished, extra, unpolished(), pool.getQueue().size(), wanted.size(), pool.getActiveCount(), built.size(), reach, fullReach(), strip, Pace.scale, Pace.finer, room, tiles.size(), visible.size(), memory >> 20, free >> 20);
+	}
+
+	/** What keeps the land from getting better right now. */
+	String why() {
+		if (view == null) return "not begun";
+		var out = new ArrayList<String>();
+		if (missing + unfinished > 0) out.add("still building what is in the picture");
+		if (extra > 0) out.add("still building single blocks nearby");
+		if (built.size() > 20) out.add("finished tiles wait for their upload");
+		if (speed > FAST * high()) out.add("moving too fast for improvements");
+		if (tight) out.add("graphics memory is short");
+		if (room < 1) out.add("less detail because of graphics memory");
+		if (Pace.scale < 1) out.add("less detail because of the frame rate");
+		if (zoom() == 1) out.addAll(Pace.why(roomy()));
+		else {
+			if (strip < 1) out.add("less detail as there is too much in the zoomed picture");
+			if (!quick()) out.add("frame rate too low for more detail while zoomed");
+		}
+		if (tiles.size() >= most) out.add("as many tiles as allowed");
+		return out.isEmpty() ? "as good as it gets" : String.join(", ", out);
+	}
+
+	/** For the problem report: tiles in the picture that show nothing, less than they should, or have waited for long. */
+	String troubles() {
+		if (view == null) return "";
+		var out = new StringBuilder();
+		int n = 0;
+		var all = new ArrayList<>(tiles.values());
+		// Of what is there only what is looked at just now.
+		all.removeIf(t -> t.usedAt < now - 3_000_000_000L || !view.onScreen(t.x0, t.z0, t.size) || t.ready && t.mesh != null && (!t.draft && !t.rushed && !t.dirty || t.at >= visible.size() || visible.get(t.at) != t));
+		all.sort(java.util.Comparator.<Tile>comparingInt(t -> t.ready && t.mesh != null ? 1 : 0).thenComparingDouble(t -> distance(t.level, t.tx, t.tz)));
+		for (Tile t : all) {
+			if (n++ == 60) break;
+			out.append(Journal.line("  step %d, %.0f blocks away, %d/%d:%s%s%s%s%s%s%s%n", t.step, distance(t.level, t.tx, t.tz), t.x0, t.z0, t.ready ? " there" : " not there", t.draft ? " draft" : "", t.rushed ? " quick version" : "", t.pending ? t.job != null && pool.getQueue().contains(t.job) ? " in line" : " being built" : "", t.dirty ? " to be renewed" : "", t.ready && t.mesh == null ? " FAILED" : "", t.ready && t.empty() ? " empty" : ""));
+		}
+		return out + "  " + all.size() + " in all\n";
+	}
+
 	/** Tiles on screen that still wait for their real trees. */
 	public int inSight() { return inSight; }
 	public int unpolished() { return unpolished + polishing.get(); }
@@ -547,7 +589,7 @@ public final class LodManager implements AutoCloseable {
 			int least = missing > 0 ? 200_000 : BEHIND;
 			takeBack(j -> j.priority >= least);
 		}
-		unfinished = missing = empty = extra = inPicture = 0;
+		unfinished = missing = empty = extra = inPicture = atEdge = 0;
 		visible.clear();
 		wanted.clear();
 		nearest = nearestSeen = Double.MAX_VALUE;
@@ -571,13 +613,15 @@ public final class LodManager implements AutoCloseable {
 		// Looking far along the ground with a strong zoom, there can be more to see than any computer draws smoothly. Counted before anything is built.
 		sharpest = true;
 		if (view.zoom() == 1) {
-			strip = 1;
+			strip = edge = 1;
 			scarce = false;
 		} else {
 			skipped();
 			// Giving up the reserve was not enough.
 			scarce |= tightFor > 2;
 			double most = (layout.compact() ? 2000 : 1000) * (scarce ? .6 : 1);
+			if (atEdge > most) edge = Math.max(.02, edge * Math.max(.5, Math.sqrt(most / atEdge)));
+			else if (atEdge < most * .6 && edge < 1) edge = Math.min(1, edge * 1.1);
 			if (inPicture > most) strip = Math.max(.2, strip * Math.max(.7, Math.sqrt(most / inPicture)));
 			else if (inPicture < most * .6 && strip < 1) strip = Math.min(1, strip * 1.1);
 			else if (view.zoom() >= 2) {
@@ -922,7 +966,10 @@ public final class LodManager implements AutoCloseable {
 			if (!t.empty()) visible.add(t);
 			return true;
 		} else {
-			if (view.zoom() > 1 && !beside(t)) inPicture++;
+			if (view.zoom() > 1) {
+				if (!beside(t)) inPicture++;
+				else if (zoom(t) > 1) atEdge++;
+			}
 			boolean finer = !t.ready && level > 0 && finer(level, tx, tz, 3);
 			if (!t.ready || t.draft || t.rushed) seen = seen && view.onScreen(t.x0, t.z0, t.size);
 			request(t, seen, rough && !finer);
@@ -1000,12 +1047,16 @@ public final class LodManager implements AutoCloseable {
 		boolean clear = reach > 0;
 		double zoom = zoom(t);
 		if (clear) finer = Math.max(finer, TileData.finer(t.step) / zoom);
-		return t.split = forced >= 0 ? t.level > forced : coarse(t, finer * (t.split ? KEEP : 1), zoom, strip, clear ? TileData.upright(t.step) : LEAST);
+		return t.split = forced >= 0 ? t.level > forced : coarse(t, finer * (t.split ? KEEP : 1), zoom, strip(t), clear ? TileData.upright(t.step) : LEAST);
 	}
 
 	/** Zoomed in: how many tiles the picture asks for, and how far their detail is held back so that they do not get too many. */
 	private int inPicture;
 	private double strip = 1;
+	/** The same for land beside the picture. It is never finer than usual, and there may be all of the horizon above or below what is in sight. */
+	private int atEdge;
+	private double edge = 1;
+	private double strip(Tile t) { return strip > edge && view.zoom() > 1 && !view.onScreen(t.x0, t.z0, t.size) ? edge : strip; }
 	/** Zoomed in, columns get this small on screen if there is not too much land to see, in pixels. */
 	private static final double FINEST = 1;
 	/** No more detail is to come for this picture than what is asked for already. */
@@ -1069,7 +1120,7 @@ public final class LodManager implements AutoCloseable {
 
 	private boolean coarse(Tile t, double finer, double least) {
 		if (forced >= 0) return t.level > forced;
-		return coarse(t, finer, zoom(t), strip, least);
+		return coarse(t, finer, zoom(t), strip(t), least);
 	}
 
 	/** Zoomed in, so far beside the picture land is ready as well, where 1 is its edge: whoever turns the view a little must not wait for it. */

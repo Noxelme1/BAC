@@ -76,10 +76,27 @@ public final class Pace {
 		if (finer < was) enoughUntil = now + 60_000_000_000L;
 	}
 
+	/** For the problem report: what keeps the land from getting finer for whoever stands still. */
+	static java.util.List<String> why(boolean roomy) {
+		var mc = Minecraft.getInstance();
+		var out = new java.util.ArrayList<String>();
+		if (!Config.INSTANCE.refine) out.add("refining is switched off");
+		if (!mc.isWindowActive()) out.add("window in the background");
+		if (mc.getFramerateLimitTracker().getThrottleReason() != FramerateLimitTracker.FramerateThrottleReason.NONE) out.add("the game limits itself: " + mc.getFramerateLimitTracker().getThrottleReason());
+		if (System.nanoTime() < enoughUntil) out.add("the last step was too much, next try in " + (enoughUntil - System.nanoTime()) / 1_000_000_000L + " s");
+		if (!roomy) out.add("no memory left for finer land");
+		if (finer < Config.INSTANCE.pixels && needed > 0 && reached < needed) out.add(Journal.line("%.0f fps, finer land from %.0f on", reached, needed));
+		return out;
+	}
+	/** Frame rate of the last second, and the one it takes for the next step. */
+	private static double reached, needed;
+
 	/** limit: what the game allows itself; no more can be seen then, so all of it has to be reached. */
 	public static double finer(double finer, double fps, double goal, double limit, boolean more, double most) {
 		boolean capped = limit < goal * MORE;
 		double up = capped ? limit * .97 : goal * MORE, down = capped ? limit * .9 : goal * LESS;
+		reached = fps;
+		needed = up;
 		if (fps < down) return Math.max(1, finer / STEP);
 		return more && fps >= up ? Math.min(Math.max(1, most), finer * STEP) : finer;
 	}

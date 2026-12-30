@@ -48,6 +48,44 @@ public final class TileData {
 	/** There are no caves in this world that could open below its land. */
 	public boolean solid;
 
+	/** Where islands float: the lowest block below each cell of ground, or NONE where nobody knows. Null in worlds that have ground everywhere. */
+	public short[] under;
+	/** What lies below that: top face and lowest block of each further layer, from the top down, by cell. */
+	public final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<short[]> deeper = new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(0);
+
+	/** Whether there is land at this height, for a cell below whose ground it lies. */
+	boolean filled(int i, int y) {
+		if (under == null || under[i] == NONE || y >= under[i]) return true;
+		short[] more = deeper.get(i);
+		if (more != null) for (int k = 0; k < more.length; k += 2) if (y < more[k] && y >= more[k + 1]) return true;
+		return false;
+	}
+
+	/** Whether nothing of a layer lies open at the height of a cell. */
+	boolean filled(int i, int from, int to) { return ground[i] != NONE && to <= ground[i] && filled(i, from) && filled(i, to - 1); }
+
+	/** The ground is another one now. seen: how far down it goes, or NONE, more: what lies below that. */
+	void lies(int i, int seen, short[] more) {
+		if (seen != NONE) {
+			if (under == null) java.util.Arrays.fill(under = new short[W * W], NONE);
+			under[i] = (short) seen;
+			if (more == null) deeper.remove(i);
+			else deeper.put(i, more.clone());
+			return;
+		}
+		if (under == null || ground[i] != NONE && under[i] < ground[i]) return;
+		// Lower than the first layer: the next one that goes further down is the first now.
+		short[] old = deeper.remove(i);
+		int k = 0;
+		while (old != null && k < old.length && old[k + 1] >= ground[i]) k += 2;
+		if (ground[i] == NONE) under[i] = NONE;
+		else if (old == null || k >= old.length) under[i] = (short) (ground[i] - 1);
+		else {
+			under[i] = old[k + 1];
+			if (k + 2 < old.length) deeper.put(i, java.util.Arrays.copyOfRange(old, k + 2, old.length));
+		}
+	}
+
 	/** Sky light << 4 | block light above the ground where it is known, or null. */
 	public byte[] light;
 	/** Faces of buildings in one chunk, and where the chunk lies in the tile. dark: below the ground, where nobody notes down what has been seen. */
@@ -131,6 +169,20 @@ public final class TileData {
 			int to = sea + Math.floorDiv(y - sea + by / 2, by) * by;
 			// Land stays land, and water keeps its depth.
 			ground[i] = (short) (water[i] != NONE ? Math.min(to, water[i] - 1) : y > sea ? Math.max(to, sea + 1) : to);
+			if (under == null || under[i] == NONE) continue;
+			// Nobody sees half a cell from where cells are drawn this big, and even heights join.
+			int even = Math.max(by, step), last = under[i] = (short) Math.min(sea + Math.floorDiv(under[i] - sea + even / 2, even) * even, ground[i] - by);
+			short[] more = deeper.get(i);
+			for (int k = 0; more != null && k < more.length; k += 2) {
+				int a = sea + Math.floorDiv(more[k] - sea + even / 2, even) * even, b = Math.min(sea + Math.floorDiv(more[k + 1] - sea + even / 2, even) * even, a - by);
+				if (a >= last) {
+					// Too close to tell them apart.
+					deeper.remove(i);
+					break;
+				}
+				more[k] = (short) a;
+				more[k + 1] = (short) (last = b);
+			}
 		}
 	}
 

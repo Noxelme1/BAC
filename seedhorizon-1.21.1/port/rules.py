@@ -300,3 +300,10 @@ PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(rand
 PER['Foliage.java'] = [('s.isSolidRender()', 's.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)')]
 
 PER['Config.java'] = PER.get('Config.java', []) + [(re.compile(r'\t/\*\* With Vulkan on Windows.*?OS\.WINDOWS;\n', re.S), '')]
+
+FILES.append('Journal.java')
+PER['Journal.java'] = [('cutout leaves %s,', 'graphics %s,'), ('o.cutoutLeaves().get()', 'o.graphicsMode().get()')]
+PER['Pace.java'].append((re.compile(r'\t\tif \(mc\.getFramerateLimitTracker\(\)\.getThrottleReason\(\) != .*?\n'), ''))
+
+# Here weighted models draw their number another way.
+PER['Mesher.java'] += [('return random.nextInt(5);', 'return Math.abs((int) random.nextLong()) % 5;')]

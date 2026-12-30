@@ -85,7 +85,8 @@ class Capture implements BlockAndTintGetter {
 		for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) least = Math.min(least, heights[z * 16 + x] = (short) chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
 		int top = level.getMinY() >> 4, l = Math.max(top, least - 40 >> 4);
 		// Under a platform wider than the chunk there is daylight again, and the real ground further down.
-		if (open(chunk, l)) {
+		if (sea <= minY) l = top; // islands: how far down they go, and what lies below
+		else if (open(chunk, l)) {
 			while (l > top && open(chunk, l)) l--;
 			l = Math.max(top, l - 2);
 		}
@@ -297,12 +298,15 @@ class Capture implements BlockAndTintGetter {
 		built = scratch.built;
 		boolean[] leaves = scratch.leaves;
 		var logs = new IntArrayList();
-		boolean any = false;
+		boolean any = false, floats = states != null && sea <= minY;
+		var spans = new it.unimi.dsi.fastutil.shorts.ShortArrayList();
 		for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
 			int i = z * 16 + x;
 			out.ground[i] = out.water[i] = NONE;
 			int pool = -1;
 			boolean hollow = false;
+			spans.clear();
+			int last = NONE;
 			for (int y = Math.min(heights[i], base + layers - 1); y >= base; y--) {
 				BlockState s = at(x, y, z);
 				if (s.isAir()) {
@@ -314,7 +318,7 @@ class Capture implements BlockAndTintGetter {
 				int c = (y - base) * 256 + i;
 				if (leafy(s)) {
 					boolean white = at(x, y + 1, z).is(Blocks.SNOW);
-					out.trees.add(x, y, z, out.trees.kindOf(Looks.of(s.getBlock()).index(), tint(colors, s, 0, pos) & 0xFCFCFC | (white ? Voxels.SNOWY : 0)));
+					out.trees.add(x, y, z, out.trees.kindOf(Looks.of(s.getBlock()).index(), tint(colors, s, 0, pos) & 0xFCFCFC | (white ? Voxels.SNOWY : 0) | (s.is(Blocks.CHORUS_FLOWER) && s.getValue(net.minecraft.world.level.block.ChorusFlowerBlock.AGE) < 5 ? Voxels.LIVE : 0)));
 					leaves[c] = true;
 					continue;
 				}
@@ -349,10 +353,18 @@ class Capture implements BlockAndTintGetter {
 					continue;
 				}
 				if (!snow && !lava && !s.is(Blocks.POWDER_SNOW) && s.getCollisionShape(this, pos).isEmpty() && s.getLightEmission() == 0) continue;
-				if (!(snow ? natural(under) && grounded(x, y - 1, z) : natural(s) && (pool >= 0 && y < sea || grounded(x, y, z)))) {
+				if (!(snow ? natural(under) && grounded(x, y - 1, z) : natural(s) && (floats || pool >= 0 && y < sea || grounded(x, y, z)))) {
 					built[c] = s;
 					any = true;
 					continue;
+				}
+				if (floats) {
+					if (last != y + 1) {
+						if (last != NONE) spans.add((short) last);
+						spans.add((short) (y + 1));
+					}
+					last = y;
+					if (spans.size() > 1 || spans.getShort(0) != y + 1) continue;
 				}
 				Block b = s.getBlock();
 				var l = Looks.of(b);
@@ -364,7 +376,16 @@ class Capture implements BlockAndTintGetter {
 				out.sideColor[i] = b == Blocks.GRASS_BLOCK ? Looks.mix(color, Looks.of(Blocks.DIRT).sideColor(), .5f) : snow ? Looks.of(Blocks.DIRT).topColor() : l.sideColor();
 				out.light[i] = (byte) light(x, snow ? y : y + 1, z);
 				if (lava) out.light[i] |= 15;
-				break;
+				if (!floats) break;
+			}
+			if (last != NONE) {
+				if (out.under == null) java.util.Arrays.fill(out.under = new short[256], NONE);
+				spans.add((short) last);
+				out.under[i] = spans.getShort(1);
+				if (spans.size() > 2) {
+					if (out.deeper == null) out.deeper = new short[256][];
+					out.deeper[i] = java.util.Arrays.copyOfRange(spans.toShortArray(), 2, spans.size());
+				}
 			}
 			if (distant != null && out.water[i] != NONE && out.ground[i] != NONE && (out.waterColor[i] & TileData.ICE) == 0) {
 				int tint = distant.waterTint(out.water[i] - out.ground[i]);

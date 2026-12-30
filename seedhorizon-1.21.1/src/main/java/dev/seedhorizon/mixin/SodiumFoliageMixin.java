@@ -1,6 +1,7 @@
 package dev.seedhorizon.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import dev.seedhorizon.Foliage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,7 +10,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.injection.At;
 
 /** The same for Sodium. */
 @Pseudo
@@ -20,6 +20,6 @@ public class SodiumFoliageMixin {
 	@Shadow protected BlockState state;
 	@Shadow private boolean enableCulling;
 
-	@ModifyReturnValue(method = "isFaceCulled", at = @At("RETURN"), require = 0)
-	private boolean seedhorizon$foliage(boolean culled, Direction to) { return culled || to != null && enableCulling && Foliage.hidden(level, state, pos, to); }
+	@WrapMethod(method = "isFaceCulled", require = 0)
+	private boolean seedhorizon$foliage(Direction to, Operation<Boolean> culled) { return culled.call(to) || to != null && enableCulling && Foliage.hidden(level, state, pos, to); }
 }

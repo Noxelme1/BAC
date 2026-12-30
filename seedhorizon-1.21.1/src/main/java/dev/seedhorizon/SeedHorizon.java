@@ -74,6 +74,7 @@ public final class SeedHorizon {
 	static void start(IEventBus own, ModContainer mod) {
 		mod.registerExtensionPoint(IConfigScreenFactory.class, (m, parent) -> new SettingsScreen(parent));
 		own.addListener((RegisterKeyMappingsEvent e) -> e.register(Zoom.key()));
+		Journal.init();
 		var bus = NeoForge.EVENT_BUS;
 		bus.addListener((ChunkEvent.Load e) -> { if (e.getLevel() instanceof ClientLevel l && e.getChunk() instanceof LevelChunk c) loaded(l, c); });
 		bus.addListener((ChunkEvent.Unload e) -> { if (e.getLevel() instanceof ClientLevel l && e.getChunk() instanceof LevelChunk c) unloaded(l, c); });
@@ -120,7 +121,7 @@ public final class SeedHorizon {
 				if (!remote) ServerSeed.say("own_world");
 				else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 				return 1;
-			}))));
+			}))).then(Commands.literal("log").executes(c -> report(null)).then(Commands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note"))))));
 			e.getDispatcher().register(Commands.literal("flyspeed").executes(c -> {
 				tell(Component.translatable("seedhorizon.flyspeed.now", times(Minecraft.getInstance().player.getAbilities().getFlyingSpeed() / USUAL)));
 				return 1;
@@ -151,10 +152,28 @@ public final class SeedHorizon {
 		return 1;
 	}
 
+	/** Writes the problem report and tells the player where it is. A click opens it. */
+	public static int report(String note) {
+		try {
+			var file = Journal.save(note);
+			tell(Component.translatable("seedhorizon.log.saved", Component.literal(file.getFileName().toString()).withStyle(s -> s.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_FILE, file.toString())))));
+		} catch (Exception e) {
+			LOG.warn("Could not write the problem report", e);
+			tell(Component.translatable("seedhorizon.log.failed"));
+		}
+		return 1;
+	}
+
+	/** For the problem report. */
+	static String card() { return String.join(", ", com.mojang.blaze3d.platform.GlUtil.getRenderer(), com.mojang.blaze3d.platform.GlUtil.getVendor(), com.mojang.blaze3d.platform.GlUtil.getOpenGLVersion()); }
+
+	static String mods() { return net.neoforged.fml.ModList.get().getMods().stream().map(m -> m.getModId() + " " + m.getVersion()).sorted().collect(java.util.stream.Collectors.joining("\n")); }
+
 	/** Behind the real chunks and before what one can see through. Everything has been drawn that hides land. */
 	public static void render(net.minecraft.client.Camera camera, Matrix4f view, Matrix4f projection) {
 		var mc = Minecraft.getInstance();
 		follow(mc.level);
+		Journal.frame(active() ? lods : null, camera.getPosition());
 		if (lods == null || !Config.INSTANCE.enabled) return;
 		long t0 = System.nanoTime();
 		layout(level.dimensionType().hasSkyLight());
@@ -417,7 +436,7 @@ public final class SeedHorizon {
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
 		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
-		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.seed()));
+		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
 	}
 
 	private static Path directory(MinecraftServer server, ResourceKey<Level> dimension) { return folder(server).resolve(Explored.fileName(dimension.location().toString())); }

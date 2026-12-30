@@ -138,7 +138,7 @@ public final class LodRenderer {
 	private static ClientLevel known;
 	private static long frame;
 	/** Sums over a square of chunks around the camera: real chunks on screen, and those whose ground is too, together with eight neighbours. */
-	private static int[] drawnSum = {}, innerSum = {}, groundSum = {};
+	private static int[] drawnSum = {}, innerSum = {}, groundSum = {}, looseSum = {};
 	/** Those where nothing of the distant land is needed any more. */
 	private static int[] doneSum = {};
 	private static int gridX, gridZ, grid;
@@ -175,7 +175,27 @@ public final class LodRenderer {
 		Slab.drop();
 	}
 
-	private static void newFrame(ClientLevel level, Vec3 cam) {
+	/** Since when chunks near enough have been loaded without being built, and those that need no distant land of their own any more. */
+	private static final Long2LongOpenHashMap WAITS = new Long2LongOpenHashMap();
+	private static final LongOpenHashSet INNER = new LongOpenHashSet();
+	/** What the game has not built for so long is hidden behind something. */
+	private static final long HIDDEN = 1_500_000_000L;
+	/** In looseSum: loaded and near enough, and besides that nothing one waits for. */
+	private static final int CLOSE = 1, LOOSE = 1 << 16;
+
+	/** The game builds only what can be seen. A chunk behind the player or a hill must not keep distant land standing in those next to it, where somebody may be digging. */
+	private static int loose(ClientLevel level, int cx, int cz, Vec3 cam, int rd, Frustum view, long now) {
+		long k = ChunkPos.pack(cx, cz);
+		if (!near(cx, cz, cam, rd) || level.getChunkSource().getChunkNow(cx, cz) == null) {
+			WAITS.remove(k);
+			return 0;
+		}
+		long since = WAITS.get(k);
+		if (since == 0) WAITS.put(k, since = now);
+		return now - since > HIDDEN || !view.isVisible(new net.minecraft.world.phys.AABB(cx * 16, level.getMinY(), cz * 16, cx * 16 + 16, level.getMaxY(), cz * 16 + 16)) ? CLOSE + LOOSE : CLOSE;
+	}
+
+	private static void newFrame(ClientLevel level, Vec3 cam, Frustum view) {
 		int rd = Minecraft.getInstance().options.getEffectiveRenderDistance(), n = 2 * rd + 5;
 		long now = System.nanoTime();
 		// Asking about thousands of chunks takes a while, and from one frame to the next nothing changes.
@@ -192,6 +212,8 @@ public final class LodRenderer {
 			SURFACE.clear();
 			GROUND.clear();
 			AGE.clear();
+			WAITS.clear();
+			INNER.clear();
 		}
 		known = level;
 		if (n != grid) {
@@ -199,6 +221,7 @@ public final class LodRenderer {
 			drawnSum = new int[(n + 1) * (n + 1)];
 			innerSum = new int[(n + 1) * (n + 1)];
 			groundSum = new int[(n + 1) * (n + 1)];
+			looseSum = new int[(n + 1) * (n + 1)];
 			doneSum = new int[(n + 1) * (n + 1)];
 			ages = new long[n * n];
 		}
@@ -215,24 +238,35 @@ public final class LodRenderer {
 			ages[z * n + x] = there ? age : 0;
 			sum(drawnSum, x, z, there);
 			sum(groundSum, x, z, ground);
+			if (ground) WAITS.remove(k);
+			add(looseSum, x, z, ground ? CLOSE + LOOSE : loose(level, gridX + x, gridZ + z, cam, rd, view, now));
 			hash = hash * 31 + (ground ? 1 : there ? 3 : 2);
 		}
 		double calm = flatRadius() - band();
 		for (int z = 0; z < n; z++) for (int x = 0; x < n; x++) {
-			boolean inner = x > 0 && z > 0 && x < n - 1 && z < n - 1 && count(groundSum, x - 1, z - 1, 3) == 9;
+			boolean inner = x > 0 && z > 0 && x < n - 1 && z < n - 1 && count(groundSum, x, z, 1) == 1;
+			long k = ChunkPos.pack(gridX + x, gridZ + z);
+			if (inner) {
+				int around = count(looseSum, x - 1, z - 1, 3);
+				inner = around / LOOSE == 9 || around % LOOSE == 9 && INNER.contains(k);
+			}
+			if (inner) INNER.add(k);
+			else INNER.remove(k);
 			sum(innerSum, x, z, inner);
 			boolean done = inner && now - ages[z * n + x] > dissolveTime() && Math.hypot(gap(cam.x, gridX + x << 4), gap(cam.z, gridZ + z << 4)) + 23 < calm;
 			sum(doneSum, x, z, done);
-			hash = hash * 31 + (done ? 1 : 2);
+			hash = hash * 31 + (done ? 1 : inner ? 3 : 2);
 		}
 		// Where somebody stands still and everything is there, a look now and then will do.
 		gridSame = hash == gridState ? gridSame + 1 : 0;
 		gridState = hash;
 	}
 
-	private static void sum(int[] s, int x, int z, boolean one) {
+	private static void sum(int[] s, int x, int z, boolean one) { add(s, x, z, one ? 1 : 0); }
+
+	private static void add(int[] s, int x, int z, int v) {
 		int w = grid + 1, i = (z + 1) * w + x + 1;
-		s[i] = s[i - 1] + s[i - w] - s[i - w - 1] + (one ? 1 : 0);
+		s[i] = s[i - 1] + s[i - w] - s[i - w - 1] + v;
 	}
 
 	private static int count(int[] s, int x, int z, int size) {
@@ -279,7 +313,13 @@ public final class LodRenderer {
 	 * Sodium leaves out what is too far below as soon as the camera has risen, so this cannot wait for the next slow look.
 	 * It does the same with ground too far above, but nobody sees that from a cave, and distant land in its place would stand in the middle of the cave.
 	 */
-	private static boolean deep(int y, Vec3 cam, int rd) { return !SODIUM || cam.y - y < rd * 16; }
+	private static boolean deep(int y, Vec3 cam, int rd) { return !SODIUM || cam.y - ((y >> 4) * 16 + 17) < rd * 16; }
+
+	/** For Sodium every section reaches one block further to all sides. Without that both waters would lie on top of each other at the border. */
+	private static boolean beside(int cx, int cz, Vec3 cam, int rd) {
+		double dx = Math.max(0, gap(cam.x, cx * 16) - 1), dz = Math.max(0, gap(cam.z, cz * 16) - 1);
+		return dx * dx + dz * dz < rd * rd * 256.0;
+	}
 
 	/** Lowest ground that shows in a chunk, also through water. */
 	private static final Long2IntOpenHashMap FLOOR = new Long2IntOpenHashMap();
@@ -288,6 +328,8 @@ public final class LodRenderer {
 	private static int searches;
 
 	private static final int UNKNOWN = Integer.MAX_VALUE;
+	/** Without any ground, as between the islands of the End: there is nothing to wait for. */
+	private static final int NOTHING = UNKNOWN - 1;
 	/** Chunks whose lowest ground was on screen when last looked at. */
 	private static final LongOpenHashSet GROUND = new LongOpenHashSet();
 
@@ -307,8 +349,10 @@ public final class LodRenderer {
 		long k = ChunkPos.pack(cx, cz);
 		boolean known = GROUND.contains(k);
 		// The game itself chooses anew what it draws whenever the camera moves.
-		if (known && SODIUM && (frame + cx * 5 + cz * 3 & 7) != 0 && deep((FLOOR.get(k) >> 4) * 16 + 15, cam, rd)) return true;
+		if (FLOOR.getOrDefault(k, UNKNOWN) == NOTHING) return floor(level, cx, cz) == NOTHING;
+		if (known && SODIUM && (frame + cx * 5 + cz * 3 & 7) != 0 && deep(FLOOR.get(k), cam, rd)) return true;
 		int floor = floor(level, cx, cz);
+		if (floor == NOTHING) return true;
 		boolean all = floor != UNKNOWN;
 		// Sections are drawn as soon as their top is near enough.
 		for (int s = floor >> 4; all && s <= Math.max(floor, level.getSeaLevel() - 1) >> 4; s++) all = built(level, cx, s * 16 + 15, cz, cam, rd);
@@ -318,14 +362,41 @@ public final class LodRenderer {
 	}
 
 	private static int floor(LevelChunk chunk) {
-		int low = Integer.MAX_VALUE, bottom = chunk.getMinY();
+		int low = NOTHING, bottom = chunk.getMinY();
 		var pos = new BlockPos.MutableBlockPos();
 		for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
 			int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
 			while (y > bottom && !chunk.getFluidState(pos.set(x, y, z)).isEmpty()) y--;
-			low = Math.min(low, y);
+			// A column of nothing but air ends below the world, where no section will ever be built.
+			if (y >= bottom) low = Math.min(low, y);
 		}
 		return low;
+	}
+
+	/** For the problem report: of the chunks around, how many are on screen, with their ground, and without any distant land behind them. */
+	static String border() {
+		int n = grid;
+		return n == 0 ? "none" : "%d of %d on screen, %d with ground, %d alone".formatted(count(drawnSum, 0, 0, n), n * n, count(groundSum, 0, 0, n), count(doneSum, 0, 0, n));
+	}
+
+	static int veiled() { return Veil.tiles; }
+
+	/** For the problem report: the chunks around, north at the top. */
+	static String map() {
+		var level = Minecraft.getInstance().level;
+		if (grid == 0 || level == null || level != known) return "";
+		var out = new StringBuilder("x no chunk, - too far, n not built, s surface built but not shown yet, f ground below missing, g on screen, # with its neighbours, * alone, capital: no ground in it\n");
+		int rd = Minecraft.getInstance().options.getEffectiveRenderDistance();
+		for (int z = 0; z < grid; z++) {
+			for (int x = 0; x < grid; x++) {
+				int cx = gridX + x, cz = gridZ + z;
+				var chunk = level.getChunkSource().getChunkNow(cx, cz);
+				char c = chunk == null ? 'x' : count(doneSum, x, z, 1) == 1 ? '*' : count(innerSum, x, z, 1) == 1 ? '#' : count(groundSum, x, z, 1) == 1 ? 'g' : count(drawnSum, x, z, 1) == 1 ? 'f' : !near(cx, cz, gridCam, rd) ? '-' : complete(level, cx, cz, gridCam, rd) ? 's' : 'n';
+				out.append(chunk != null && floor(chunk) == NOTHING ? Character.toUpperCase(c) : c);
+			}
+			out.append('\n');
+		}
+		return out.toString();
 	}
 
 	/** For tests: draws what is off the screen or behind hills as well. The picture must be the same. */
@@ -338,7 +409,7 @@ public final class LodRenderer {
 			var chunk = level.getChunkSource().getChunkNow(gridX + x, gridZ + z);
 			if (!covered(gridX + x, gridZ + z, 1, true) || chunk == null) continue;
 			int low = floor(chunk);
-			if (!built(level, gridX + x, Math.max(low, (low >> 4) * 16 + 15), gridZ + z, gridCam, rd)) n++;
+			if (low != NOTHING && !built(level, gridX + x, Math.max(low, (low >> 4) * 16 + 15), gridZ + z, gridCam, rd)) n++;
 		}
 		return n;
 	}
@@ -346,8 +417,7 @@ public final class LodRenderer {
 	/** Sodium draws sections whose closest point is within the render distance, the game goes by chunks. */
 	private static boolean near(int cx, int cz, Vec3 cam, int rd) {
 		if (SODIUM) {
-			double r = rd * 16, dx = gap(cam.x, cx * 16), dz = gap(cam.z, cz * 16);
-			return dx * dx + dz * dz < r * r;
+			return beside(cx, cz, cam, rd);
 		}
 		int dx = Math.max(0, Math.abs(cx - ((int) Math.floor(cam.x) >> 4)) - 1), dz = Math.max(0, Math.abs(cz - ((int) Math.floor(cam.z) >> 4)) - 1);
 		return dx * dx + dz * dz < rd * rd;
@@ -361,10 +431,17 @@ public final class LodRenderer {
 		int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
 		for (int i = 0; i < 9; i++) {
 			int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i % 3 * 15 / 2, i / 3 * 15 / 2);
+			if (y < level.getMinY()) continue;
 			lo = Math.min(lo, y);
 			hi = Math.max(hi, y);
 		}
-		lo = Math.max(lo, level.getMinY());
+		// None of these columns has any ground. A bit of an island in a corner is then waited for by its lowest block.
+		if (hi == Integer.MIN_VALUE) {
+			int y = floor(level, cx, cz);
+			if (y == UNKNOWN) return false;
+			SURFACE.put(ChunkPos.pack(cx, cz), y);
+			return y == NOTHING || built(level, cx, y, cz, cam, rd);
+		}
 		for (int s = lo >> 4; s <= hi >> 4; s++) if (!built(level, cx, Math.clamp(s * 16 + 8, lo, Math.max(lo, hi)), cz, cam, rd)) return false;
 		SURFACE.put(ChunkPos.pack(cx, cz), Math.clamp((lo >> 4) * 16 + 8, lo, Math.max(lo, hi)));
 		return true;
@@ -378,9 +455,7 @@ public final class LodRenderer {
 		if (under && y > cam.y + 16) return near(cx, cz, cam, rd) && level.getChunkSource().getChunkNow(cx, cz) != null;
 		if (SODIUM) {
 			// Sodium draws sections whose closest point is within the render distance.
-			double r = rd * 16, dx = gap(cam.x, cx * 16), dz = gap(cam.z, cz * 16);
-			if (y - cam.y >= r) return dx * dx + dz * dz < r * r;
-			return dx * dx + dz * dz < r * r && cam.y - y < r && SodiumCompat.ready(cx, y >> 4, cz);
+			return beside(cx, cz, cam, rd) && (y - cam.y >= rd * 16 || deep(y, cam, rd) && SodiumCompat.ready(cx, y >> 4, cz));
 		}
 		int dx = Math.max(0, Math.abs(cx - ((int) Math.floor(cam.x) >> 4)) - 1), dz = Math.max(0, Math.abs(cz - ((int) Math.floor(cam.z) >> 4)) - 1);
 		var area = Minecraft.getInstance().levelRenderer.viewArea();
@@ -1640,7 +1715,7 @@ public final class LodRenderer {
 
 	public static LodManager.View view(ClientLevel level, CameraRenderState camera) {
 		var f = frustum(camera);
-		newFrame(level, camera.pos);
+		newFrame(level, camera.pos, f);
 		double rise = Math.abs(camera.pos.y - level.getSeaLevel()) + 200;
 		double real = flatRadius();
 		var globe = new Globe(Config.INSTANCE.planet(), real, level.getSeaLevel(), camera.pos);

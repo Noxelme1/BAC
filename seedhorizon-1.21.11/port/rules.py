@@ -294,3 +294,5 @@ PER['Flora.java'] += [
 PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]
 
 PER['Config.java'] = PER.get('Config.java', []) + [(re.compile(r'\t/\*\* With Vulkan on Windows.*?OS\.WINDOWS;\n', re.S), '')]
+
+FILES.append('Journal.java')

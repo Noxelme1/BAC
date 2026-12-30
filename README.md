@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.10.2 | Vulkan |
-| 26.3 | Fabric | 0.10.2 | OpenGL by default, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.10.2 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.10.2 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.10.2 | likewise |
+| 26.4.1 | Fabric | 0.10.3 | Vulkan |
+| 26.3 | Fabric | 0.10.3 | OpenGL by default, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.10.3 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.10.3 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.10.3 | likewise |
 
-Side editions 0.10.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
+Side editions 0.10.3: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only).
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -23,6 +23,7 @@ Side editions 0.10.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - `Flora` – real trees and plants (`near` exact, `far`/`bare` quick). `Canopy` – real trees as boxes per cell of 8/16 blocks.
 - `Mesher` – faces of a tile. `Looks` – colours and textures. `LodRenderer` – drawing. `Veil` – leaves out what is hidden. `Joiner` – makes big faces of small ones. `Foliage` – leaves inside of real trees.
 - `Buildings` – structures. `Explored`, `Capture` – visited chunks on servers. `TileCache` – tiles on disk.
+- `Islands` – noise of the End islands. `Journal` – problem report. `Pace` – adapts to the speed of the machine.
 - `Alpina`, `Tellus`, `Distant` – terrain mods. `IrisFar` – shaders for the distance. `src/cracker` – finding the seed on servers.
 - Releases: `build/releases.sh` puts finished versions on GitHub. Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
 
@@ -37,6 +38,15 @@ Side editions 0.10.2: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - **Leaves (0.10.0):** `Foliage` leaves out faces between two leaf blocks of real chunks. `HIDDEN` (default) only where the leaf in front is closed in on all sides: 20 % of all near faces in a forest, no visible difference. `ALL` as in the video by xsoras: 48 %, but flat crowns look thinner. 26.3 with Sodium, Iris and a pack, near chunks only: 97 / 103 / 110 fps for off / hidden / all. Hooks: game, Fabric API (Indigo) and Sodium, one mixin each. Tests: part `foliage` of `PxTest` (stand low, real chunks have to be in reach), on 1.21.x `-Pprobe.foliage=true`.
 - **Vulkan on Windows (0.10.0):** the normal output waits in `vkQueuePresentKHR` (render thread 6-10 ms). The game's own option "Prefer DXGI Present" avoids that (2.1-4.8 ms, about as fast as OpenGL); `directPresent` turns it on. Only 26.4.x has it. On 26.3 OpenGL held 118-120 fps where Vulkan came to 109-115 (cap 120, two runs each; one OpenGL run was disturbed at one spot), so since 0.10.1 both 26.3 and 26.2 leave the choice to the game, which takes OpenGL. Settings from before are changed once (`Config.changes`), a later choice of Vulkan stays.
 - **Faster new chunks (0.10.2, only 1.21.1 and 1.21.11):** after Known Ground by Naka (Forge 1.20.1, MIT). `gen/SideBySide` gives several chunks their surface and caves at a time, `gen/SurfacePlan` sorts the surface rules by biome, `gen/SurfaceBiomes` remembers biomes within a chunk. Ground up to the caves, chunks a second (`build/chunks.sh`, cap of memory 2.6 GB, Ryzen 5 5600): 1.21.11 84-103 -> 145-201, with Terralith 30-48 -> 47-126, with BiomesOPlenty 49-51 -> 143-155; 1.21.1 67-78 -> 93-135, with Terralith 36-46 -> 79-130. The ground is the same block for block, also in the Nether and the End and with Terralith, Tectonic (1.21.11), BiomesOPlenty and Oh The Biomes. Oh The Biomes keeps one chunk after the other, there the sorted rules alone give 38-45 -> 63-70. C2ME itself changes the overworld a little; with it our part changes nothing. Whole chunks cannot be compared that way: trees and such come out a little different at every start even without it. Mods with an unknown part in these steps, and C2ME, leave it to the game (one line per world in the log says so). The first chunk goes alone, as some things are prepared only once. 26.3 and later do this themselves; 26.2 was not looked at.
+- **End (0.10.3):**
+  - *Broken blocks stayed visible, zoom emptied the picture, refining stopped:* a chunk without ground was waited for forever; the noise of the islands was asked too slowly (`Islands`); while zooming the next detail replaced the old one before it was there (`LodManager.edge`, `strip`). A chunk now also counts as "alone" when its neighbours are loaded but hidden (`LodRenderer.loose`).
+  - *Holes in the sides of islands:* tiles knew only the top of each column. `TileData.under` and `deeper` hold the lower side and further layers (`SeedTerrain.below`, up to step 16), `Mesher.islands` draws walls and undersides, `Capture` records them in visited chunks (region files version 7), also on servers without a seed. Same shape and soft shadows as the real blocks. Costs about 0.4 ms of graphics time per picture there (2560x1440, detail 8: 0.51 -> 0.89 ms; detail 1: 1.01 -> 1.72 ms; with Complementary at detail 1: 15.5 -> 17.2 ms) as there is more to be seen; other dimensions stay the same.
+  - *Chorus* has its real shape: stems, arms, knobs by the game's own chance, flowers (`Mesher.chorus`). Test: `ChorusTest`, with `lodtest.spots` any place as distant land and as real blocks.
+  - On the main island zooming far shows only darkness beyond about 96 blocks: that is the game's own fog of the dragon fight.
+- **Double water at the border (0.10.3):** for its distance check Sodium makes every section one block bigger on all sides. `LodRenderer.beside` and `deep` now use the same limit; before, chunks exactly there had both waters.
+- **Leaves with MoreCulling (0.10.3):** hidden sides of leaves are left out there, too, and never the wrong ones.
+- **Problem report (0.10.3):** `/bigahhhchunks log [note]` or the button on the performance page writes `logs/bigahhhchunks-*.txt` (`Journal`): settings, what is loaded and why something waits, a map of the chunks around, recent stutters. No seed, no server address.
+- **Crash 0xC0000005 while loading resources** with the big test pack on 26.3 also happens without this mod (several runs with `-Pbare`).
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
 - **Performance:** shaders on 26.3 82–87 → 91–94 fps, on 26.4.1 20 % less graphics time.
