@@ -752,7 +752,7 @@ public final class LodManager implements AutoCloseable {
 	}
 
 	/** Bytes nobody uses on the graphics card, or -1 where the driver does not tell. */
-	private static long free() {
+	static long free() {
 		if (!SeedHorizon.openGl()) return CardMemory.free();
 		var has = org.lwjgl.opengl.GL.getCapabilities();
 		if (has.GL_NVX_gpu_memory_info) return org.lwjgl.opengl.GL11C.glGetInteger(org.lwjgl.opengl.NVXGPUMemoryInfo.GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX) * 1024L;

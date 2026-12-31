@@ -171,6 +171,10 @@ public class Start implements FabricClientGameTest {
 			System.out.println("LODTEST checks passed");
 			return;
 		}
+		if ("endsame".equals(System.getProperty("lodtest.only"))) {
+			EndSameTest.run(ctx);
+			return;
+		}
 		if ("veil".equals(System.getProperty("lodtest.only"))) {
 			VeilTest.run(ctx);
 			return;

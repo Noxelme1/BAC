@@ -214,7 +214,7 @@ public final class SeedTerrain {
 
 	long seed() { return seed; }
 	/** Tells tiles that were kept apart from those of other worlds, and from older ones of islands without a lower side. */
-	long stamp() { return floats ? seed ^ 0x49534C45L : seed; }
+	long stamp() { return floats ? seed ^ 0x49534C48L : seed; }
 
 	/** Takes over whether structures are wanted. */
 	synchronized void structures() {
@@ -1328,6 +1328,55 @@ public final class SeedTerrain {
 
 	/** learn: takes the time to look at the trees of biomes nobody has seen yet. Otherwise the tile is marked as guessed. */
 	TileData tile(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed, boolean deep, boolean learn) {
+		Islands.cells(step);
+		try {
+			return make(x0, z0, step, withTrees, draft, rushed, deep, learn);
+		} finally {
+			Islands.cells(1);
+		}
+	}
+
+	/** How much of the land in the End is islands, and how high they are on average. share 0: they are not the game's own. */
+	private record Usual(float share, int y) {}
+	private volatile Usual usual;
+
+	/** Looks at a thousand places well inside the first ring. */
+	private Usual usual() {
+		if (usual != null) return usual;
+		int before = Islands.asked(), n = 64, found = 0;
+		long sum = 0;
+		short[] h = new short[n * n];
+		// In thin layers, or the edges of islands get lost.
+		fine(h, null, n, n, 1 << 16, 1 << 16, Islands.COARSE, Islands.COARSE * 2, nearSy, density, false);
+		int after = Islands.asked();
+		// Those between are only worked out from their neighbours.
+		for (int z = 0; z < n; z += 2) for (int x = 0; x < n; x += 2) if (h[z * n + x] != NONE) {
+			found++;
+			sum += h[z * n + x];
+		}
+		float share = found * 4F / (n * n);
+		return usual = after < 0 || after == before || share < .1F ? new Usual(0, 0) : new Usual(share, (int) (sum / found));
+	}
+
+	private static final int SHADES = 32;
+
+	/**
+	 * Cells of the End far wider than an island. One place in each would make dots of what is an even haze of islands to the eye, so
+	 * each gets how much of it lies in rings with islands, 0 to SHADES, to be shown as brightness together with the share of islands there.
+	 */
+	private byte[] shares(short[] h, Usual usual, int ox, int oz, int step) {
+		byte[] out = new byte[W * W];
+		for (int i = 0; i < out.length; i++) {
+			double x = (ox + (double) (i % W) * step) / 8, z = (oz + (double) (i / W) * step) / 8;
+			double v = x * x + z * z < 128 * 128 ? 0 : Islands.ring(x, z, step / 8.0);
+			// Darker than the sky they would be a line around each ring.
+			out[i] = v < .17 ? 0 : (byte) Math.round(v * SHADES);
+			h[i] = out[i] == 0 ? NONE : (short) usual.y;
+		}
+		return out;
+	}
+
+	private TileData make(int x0, int z0, int step, boolean withTrees, boolean draft, boolean rushed, boolean deep, boolean learn) {
 		long clock = System.nanoTime();
 		var t = new TileData();
 		// Cells of 4 blocks and more are sampled on the game's own noise grid; anywhere else costs four times as much.
@@ -1346,7 +1395,10 @@ public final class SeedTerrain {
 				depth(ox, oz, step, W, W), smooth(c.weirdness().sampler(), ox, oz, step, g, W, W)};
 		}
 		// All near levels read the same block exact surface, so it is computed once and they always agree.
-		short[] h = exact ? flora.ground(ox, oz, step, W) : density == null ? new short[W * W] : heights(climate != null ? toHeight(climate[4]) : estimate(ox, oz, step, W, W), ox, oz, step, W, W, draft, !draft && !rushed);
+		var islands = floats && !exact && density != null && step >= Islands.COARSE ? usual() : null;
+		byte[] shares = null;
+		short[] h = islands != null && islands.share > 0 ? new short[W * W] : exact ? flora.ground(ox, oz, step, W) : density == null ? new short[W * W] : heights(climate != null ? toHeight(climate[4]) : estimate(ox, oz, step, W, W), ox, oz, step, W, W, draft, !draft && !rushed);
+		if (islands != null && islands.share > 0) shares = shares(h, islands, ox, oz, step);
 		if (buildings != null && step >= estimateOnly && step <= CANOPY_STEP && !draft && !rushed && slope != 0) buildings.floors(h, ox, oz, step, W);
 		BlockState[] given = null;
 		Distant.Land land = null;
@@ -1373,6 +1425,8 @@ public final class SeedTerrain {
 		boolean usual = step >= USUAL_STEP;
 		var skin = rules == null ? null : new Skin(materials, random, usual ? farRules : rules, filler, ox, oz);
 
+		// All of them look the same.
+		if (shares != null) java.util.Arrays.fill(style, styles.computeIfAbsent(biomes.getNoiseBiome(ox >> 2, islands.y >> 2, oz >> 2), Surface::style));
 		// From coarse to fine: cells between others of one kind need no lookup.
 		for (int gap = exact ? 1 : 4; gap > 0; gap /= 2) for (int z = 0; z < W; z += gap) for (int x = 0; x < W; x += gap) {
 			int i = z * W + x, wx = ox + x * step, wz = oz + z * step, y = t.ground[i];
@@ -1449,6 +1503,16 @@ public final class SeedTerrain {
 		}
 		// Only now, as the slopes above are those before there were puddles.
 		for (int i = 0; i < t.water.length; i++) if (t.water[i] != NONE && t.water[i] == t.ground[i]) t.ground[i]--;
+		if (shares != null) {
+			withTrees = false;
+			java.util.Arrays.fill(t.under = new short[W * W], NONE);
+			for (int i = 0; i < shares.length; i++) if (shares[i] != 0) {
+				int grey = Math.round(shares[i] * islands.share * 255 / SHADES) * 0x10101;
+				t.topColor[i] = Looks.mul(t.topColor[i], grey);
+				t.sideColor[i] = Looks.mul(t.sideColor[i], grey);
+				t.under[i] = (short) (t.ground[i] - 24);
+			}
+		}
 		if (t.hollow != null) floors(t, style, ox, oz, step);
 		if (t.hollow != null && !deep) beyond(t, style, ox, oz, step);
 		clock = Cost.SURFACE.since(clock);

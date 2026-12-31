@@ -57,6 +57,7 @@ public class Probe implements ClientModInitializer {
 			Config.INSTANCE.distance = Integer.getInteger("probe.distance", 512);
 			Config.INSTANCE.overlay = Boolean.getBoolean("probe.overlay");
 			if (Boolean.getBoolean("probe.flat")) Config.INSTANCE.curvature = Config.Curvature.OFF;
+			if (System.getProperty("probe.far") != null) { Config.INSTANCE.distance = Config.BORDER; Config.INSTANCE.curvature = Config.Curvature.OFF; }
 			if (System.getProperty("probe.bend") != null) Config.INSTANCE.bend(Integer.getInteger("probe.bend"));
 			if (System.getProperty("probe.fov") != null) mc.options.fov().set(Integer.getInteger("probe.fov"));
 		}

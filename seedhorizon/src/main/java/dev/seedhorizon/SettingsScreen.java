@@ -115,7 +115,11 @@ public class SettingsScreen extends Screen {
 		return n == Config.BORDER ? text("distance.border") : Component.translatable("options.chunks", n % (1 << 20) == 0 ? (n >> 20) + "M" : n >= 1024 && n % 1024 == 0 ? n / 1024 + "k" : String.valueOf(n));
 	}
 
-	public static Component memory(int mb) { return mb == 0 ? text("auto_value") : Component.translatable("seedhorizon.mb", mb); }
+	/** Without a limit: what the card has left right now, as that is what the distance goes by. */
+	public static Component memory(int mb) {
+		long free = mb != 0 ? -1 : SeedHorizon.lods() == null ? LodManager.free() : SeedHorizon.lods().freeOnCard();
+		return mb == 0 ? free < 0 ? text("auto_value") : Component.translatable("seedhorizon.auto_free", "%.1f".formatted(free / 1073741824.0)) : Component.translatable("seedhorizon.mb", mb);
+	}
 	public static Component upload(int mb) { return Component.translatable(mb == 0 ? "seedhorizon.upload.auto" : "seedhorizon.upload.value", mb == 0 ? LodManager.USUAL_UPLOAD : mb); }
 	public static Component threads(int n) { return n == 0 ? Component.translatable("seedhorizon.threads.auto", Config.usualThreads()) : Component.literal(String.valueOf(n)); }
 

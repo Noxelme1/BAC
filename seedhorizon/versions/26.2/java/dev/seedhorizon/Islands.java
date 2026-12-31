@@ -82,7 +82,7 @@ public final class Islands {
 		final SimplexNoise[] noise = new SimplexNoise[SIZE];
 		final int[] x = new int[SIZE], z = new int[SIZE];
 		final float[] value = new float[SIZE];
-		int calls;
+		int calls, spread, asked;
 	}
 
 	private static final ThreadLocal<Known> KNOWN = ThreadLocal.withInitial(Known::new);
@@ -90,9 +90,53 @@ public final class Islands {
 	/** Whether the game works differently here, as another mod may have changed it. */
 	private static volatile boolean foreign;
 
+	/** From cells of this many blocks on, islands of neighbouring cells have nothing to do with each other. */
+	static final int COARSE = 512;
+
+	/**
+	 * This thread asks for land in cells of so many blocks from now on. Up to 26.2 the game's sum for the distance overflows,
+	 * which leaves rings of islands and void that get narrower the farther out they are. Looked at in even steps wider than that,
+	 * they make up circles that are not there; the noise makes stripes in every version. So wide cells are looked at somewhere
+	 * inside, always at the same place.
+	 */
+	static void cells(int step) { KNOWN.get().spread = step < COARSE ? 0 : step >> 3; }
+
+	/** How often this thread has asked, or -1 where another mod has islands of its own. */
+	static int asked() { return foreign ? -1 : KNOWN.get().asked; }
+
+	/**
+	 * How much of a cell lies in rings with islands, 0 to 1. The game's sum of squares does not fit its number: wherever it comes
+	 * out below zero there is nothing. Told from the sum itself, and evened out over the cell, so that rings narrower than a cell
+	 * fade into each other instead of making up others. x, z and cell in steps of 8 blocks.
+	 */
+	static double ring(double x, double z, double cell) {
+		double u = (x * x + z * z) / 4294967296.0, soft = Math.sqrt(x * x + z * z) * cell * 2 / 4294967296.0, f = u - Math.floor(u);
+		if (u < .4) return 1;
+		if (soft < .1) return Math.clamp(step(f / soft) - step((f - .5) / soft) + step((f - 1) / soft), 0, 1);
+		double v = .5;
+		for (int k = 1; k < 6; k += 2) v += 2 / (Math.PI * k) * Math.sin(2 * Math.PI * k * u) * Math.exp(-2 * Math.pow(Math.PI * k * soft, 2));
+		return Math.clamp(v, 0, 1);
+	}
+
+	private static double step(double x) { return .5 + .5 * Math.tanh(x * 1.2); }
+
+	private static long mixed(int x, int z) {
+		long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL;
+		h = (h ^ h >>> 29) * 0xBF58476D1CE4E5B9L;
+		return h ^ h >>> 32;
+	}
+
 	public static float height(SimplexNoise noise, int x, int z, Operation<Float> game) {
-		if (foreign) return game.call(noise, x, z);
 		var known = KNOWN.get();
+		int wide = known.spread;
+		known.asked++;
+		// The island in the middle stays where it is.
+		if (wide != 0 && Math.max(Math.abs(x), Math.abs(z)) > 256) {
+			long h = mixed(Math.floorDiv(x, wide), Math.floorDiv(z, wide));
+			x += (int) ((h & 0x7FFFFFFF) % wide);
+			z += (int) ((h >>> 33) % wide);
+		}
+		if (foreign) return game.call(noise, x, z);
 		int slot = (x * 0x9E3779B1 + z * 0x85EBCA6B) >>> 22;
 		if (known.noise[slot] == noise && known.x[slot] == x && known.z[slot] == z) return known.value[slot];
 		float v = height(noise, x, z, main(x, z));
