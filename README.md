@@ -7,11 +7,11 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.11.1 | Vulkan |
-| 26.3 | Fabric | 0.11.1 | OpenGL by default, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.11.1 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.11.1 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.11.1 | likewise |
+| 26.4.1 | Fabric | 0.11.2 | Vulkan |
+| 26.3 | Fabric | 0.11.2 | OpenGL by default, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.11.2 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.11.2 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.11.2 | likewise |
 
 Side editions: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only). Server plugin: `seedhorizon-server`. 1.21.11 and 1.21.1 have no anti-aliasing of ours, so no soft shadows over time either, and no land made by Tellus.
 
@@ -54,6 +54,7 @@ Side editions: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26
 - **Problem report (0.10.3):** `/bigahhhchunks log [note]` or the button on the performance page writes `logs/bigahhhchunks-*.txt` (`Journal`): settings, what is loaded and why something waits, a map of the chunks around, recent stutters. No seed, no server address.
 - **Caves in the distance (0.11.0)** are off by default, once also for settings from before; the switch is in the options. Trial chambers and tunnels underground need them, too.
 - **Rings of the End from high up (0.11.1):** up to 26.2 (and in 1.21.x) the game's own sum for the distance overflows, which leaves rings of islands and void from 370,000 blocks on. Sampled at one point per cell they made up a grid of circles that are not there. Cells of 512 blocks and more now get the share of islands in them, shown as brightness (`SeedTerrain.shares`, `Islands.ring`). From 26.3 on the game has no rings; there the same removes false stripes. Land of other mods is still sampled, at a scattered place in each cell (`Islands.cells`). Real chunks are untouched: `EndSameTest` (`lodtest.only=endsame`, once with `lodtest.plain`) gives the same fingerprints on 26.2, 26.3 and 26.4.1. The formula without the game: `build/rings.py`.
+- **Portals (0.11.2):** a vertex buffer left over in a render pass crashes OpenGL in 26.2 as soon as land without one is drawn, so `LodRenderer.draw` empties the slot. `lod.vsh` takes a translation in the view matrix for an anchor of the zoom, so `prepare` sets it to exactly 0. Test: `lodtest.only=portal`, with and without a shader pack (`-Pshaders`), on every version; look at `lod-portal-back`.
 - **Memory on the card, "Auto":** goes by what the driver says is free (`LodManager.free`): less detail when it runs short. The setting shows that number since 0.11.1; with Vulkan only inside a world.
 - **Skip invisible detail (0.11.0, `Config.thrifty`, on by default):** tiles get no finer than what the eye can tell apart (`LodManager.eye`, 1.5 px), and refining ends at 2 px instead of 1. Zooming raises the limit at once, so a zoomed picture is the same as without it. Measured on 26.4.1 at 2560x1440: normal view 4-8 % fewer faces and about 10 % less memory on the card; after refining 1.5 GB instead of 4.6 GB on the card, half as many faces, 0.1-2 % of the pixels changed. Zoomed 5x: no pixel changed. With shader packs only the refining part helps. Test: `EyeTest` (`lodtest.only=eye`, `lodtest.wasteful` for the old behaviour); empty the tile cache of the test world before comparing times.
 - **Curvature inwards (0.11.0):** a radius below 0 is the inside of a hollow ball. The formula is in `core/lod.vsh` (main and ports' base) **and** in the ports' own `pack.vsh`; if one of them misses it, the distant land vanishes there without an error. `Veil` is off while the land bends inwards.

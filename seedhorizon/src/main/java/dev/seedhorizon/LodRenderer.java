@@ -611,6 +611,8 @@ public final class LodRenderer {
 		var extras = extras(globe);
 		if (cover != null || leafy == 0) extras.m00(-Math.max(extras.m00(), 1));
 		var ahead = new Matrix4f(camera.viewRotationMatrix);
+		// lod.vsh takes anything but exactly 0 here for an anchor, and with a shader pack the swaying of the view leaves traces (portals).
+		if (fast) ahead.setTranslation(0, 0, 0);
 		if (fast && cover == null && lods.zoom() > 8) anchor(globe, ahead, extras);
 		if (fast) list.add(new DynamicGpuData.Transform(ahead, params, offset(null, cam, 0, 0, 0), extras));
 		// The shaders of nearly all packs can be taught to bend, too.
@@ -1667,6 +1669,8 @@ public final class LodRenderer {
 					vertices = span.vertices();
 					if (span.slab() == null) pass.setVertexBuffer(0, vertices.slice());
 					else {
+						// These faces come without a vertex buffer. One left over from before in this pass makes OpenGL in 26.2 fail (portals).
+						pass.setVertexBuffer(0, null);
 						pass.setUniform(pulled(pipeline) >= 0 ? "seedhorizon_Faces" : "Faces", vertices);
 						pass.setUniform(pulled(pipeline) >= 0 ? "seedhorizon_Places" : "Places", span.slab().places);
 						// Iris has to pass on the other buffers.
