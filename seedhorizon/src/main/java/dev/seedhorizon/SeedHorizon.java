@@ -94,6 +94,7 @@ public class SeedHorizon implements ClientModInitializer {
 			var cam = c.levelState().cameraRenderState.pos;
 			var view = LodRenderer.view(level, c.levelState().cameraRenderState);
 			lods.update(cam.x, cam.z, Math.min(LodRenderer.range(cam.y, level.getSeaLevel()), LodRenderer.sightRange(view)), view);
+			Replays.complete(lods, () -> lods.update(cam.x, cam.z, Math.min(LodRenderer.range(cam.y, level.getSeaLevel()), LodRenderer.sightRange(view)), view));
 			Pace.frame(!lods.busy() && lods.zoom() == 1, lods.roomy());
 			double since = (System.nanoTime() - entered) / 1e9;
 			if (filledAfter < 0 && lods.missing == 0) filledAfter = since;
@@ -105,6 +106,11 @@ public class SeedHorizon implements ClientModInitializer {
 			LodRenderer.prepare(lods, c.levelState().cameraRenderState, level.getSeaLevel());
 			CPU[0] += t1 - t0;
 			CPU[1] += System.nanoTime() - t1;
+		});
+		LevelRenderEvents.COLLECT_SUBMITS.register(c -> {
+			if (!active() || explored == null || FarView.drawing) return;
+			var cam = c.levelState().cameraRenderState.pos;
+			explored.beams.draw(level, cam, lods.range, LodRenderer.globe(cam), c.submitNodeCollector());
 		});
 		LevelRenderEvents.AFTER_OPAQUE_TERRAIN.register(c -> {
 			if (active() && LodRenderer.pass != null) LodRenderer.draw(LodRenderer.pass, false);
@@ -122,12 +128,18 @@ public class SeedHorizon implements ClientModInitializer {
 			captures();
 			if (mc.level != level) follow(mc.level);
 			Portals.watch(mc);
+			if (explored != null && level != null && mc.player != null && tick % 100 == 50) explored.beams.look(level, mc.player.blockPosition(), mc.options.getEffectiveRenderDistance());
 			crack();
 			findSeed();
+			if (explored != null && tick % 20 == 0) {
+				var own = Replays.own();
+				Replays.look(folder(own), own == null ? null : own.overworld().getSeed());
+			}
 			if (mc.level != null && mc.level.getGameTime() % 1200 == 0) for (var e : new Explored[]{explored, farExplored}) if (e != null) saveAsync(e);
 		});
+		Replays.listen();
 		ServerLevelEvents.LOAD.register((server, l) -> {
-			if (server.isDedicatedServer() || !Config.INSTANCE.enabled) return;
+			if (server.isDedicatedServer() || Replays.is(server) || !Config.INSTANCE.enabled) return;
 			Warmup.stop();
 			Rules.forget();
 			var p = Start.of(server);
@@ -153,11 +165,12 @@ public class SeedHorizon implements ClientModInitializer {
 			follow(null);
 			if (l != null) l.settle();
 		});
+		GivenSeed.listen();
 		ClientCommandRegistrationCallback.EVENT.register((d, r) -> { for (String name : List.of("bigahhhchunks", "seedhorizon")) d.register(ClientCommands.literal(name).executes(c -> {
 			c.getSource().sendFeedback(state());
 			return 1;
 		}).then(ClientCommands.literal("seed").executes(c -> {
-			ServerSeed.say(!remote ? "own_world" : ServerSeed.seed() == null ? "unknown" : "known", String.valueOf(ServerSeed.seed()));
+			ServerSeed.say(!remote ? "own_world" : ServerSeed.secret() ? "secret" : ServerSeed.seed() == null ? "unknown" : "known", ServerSeed.secret() ? "" : String.valueOf(ServerSeed.seed()));
 			return 1;
 		}).then(ClientCommands.argument("seed", StringArgumentType.greedyString()).executes(c -> {
 			// Words work like in the world creation screen.
@@ -165,7 +178,8 @@ public class SeedHorizon implements ClientModInitializer {
 			if (!remote) ServerSeed.say("own_world");
 			else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 			return 1;
-		}))).then(ClientCommands.literal("log").executes(c -> report(null)).then(ClientCommands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
+		}))).then(ClientCommands.literal("import").executes(c -> Import.start(null)).then(ClientCommands.argument("folder", StringArgumentType.greedyString()).executes(c -> Import.start(StringArgumentType.getString(c, "folder")))))
+			.then(ClientCommands.literal("log").executes(c -> report(null)).then(ClientCommands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
 	}
 
 	/** Writes the problem report and tells the player where it is. A click opens it. */
@@ -244,12 +258,16 @@ public class SeedHorizon implements ClientModInitializer {
 		TO_CAPTURE.putAndMoveToLast(chunk.getPos().pack(), tick + 20);
 	}
 
+	/** The game lights only a few chunks at a time when many arrive at once. Until then every cave looks as bright as day. */
+	private static boolean lit(LevelChunk chunk) { return level.getLightEngine().lightOnInColumn(net.minecraft.core.SectionPos.getZeroNode(chunk.getPos().x(), chunk.getPos().z())); }
+
 	private static void unloaded(ClientLevel l, LevelChunk chunk) {
 		if (l != level || lods == null) return;
+		explored.beams.look(chunk, true);
 		long k = chunk.getPos().pack();
 		int at = CAPTURED.remove(k);
 		// Whoever stayed for a while may have changed something.
-		if (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024) capture(chunk);
+		if (lit(chunk) && (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024)) capture(chunk);
 		TO_CAPTURE.remove(k);
 	}
 
@@ -264,10 +282,19 @@ public class SeedHorizon implements ClientModInitializer {
 			TO_CAPTURE.removeFirstInt();
 			var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos));
 			if (chunk == null) continue;
+			if (!lit(chunk)) {
+				TO_CAPTURE.putAndMoveToLast(pos, tick + 10);
+				continue;
+			}
 			CAPTURED.put(pos, tick);
 			capture(chunk);
 		}
 	}
+
+	/** Any thread: a chunk was put into explored() by somebody else. */
+	static void arrived(int cx, int cz) { DONE.add(ChunkPos.pack(cx, cz)); }
+
+	static Explored explored() { return explored; }
 
 	private static void capture(LevelChunk chunk) {
 		Looks.ensure();
@@ -378,7 +405,7 @@ public class SeedHorizon implements ClientModInitializer {
 		if (l == null) return;
 		l.close();
 		// First everything still waiting, then the files.
-		if (Config.INSTANCE.saveExplored) flush(e);
+		if (saves()) flush(e);
 		if (l == lods) forgetChunks();
 	}
 
@@ -404,8 +431,7 @@ public class SeedHorizon implements ClientModInitializer {
 	/** Once per frame. The distant terrain behind this portal, or null if it has none. */
 	static LodManager beyond(Portals.Link l) {
 		long now = System.nanoTime();
-		var server = Minecraft.getInstance().getSingleplayerServer();
-		if (pretendRemote) server = null;
+		var server = Replays.own();
 		Level there = l == null ? null : server == null ? l.left : server.getLevel(l.to);
 		if (there == null || there.dimensionType().hasCeiling()) {
 			if (farLods != null && now - farUsed > 30_000_000_000L) closeFar();
@@ -413,12 +439,12 @@ public class SeedHorizon implements ClientModInitializer {
 		}
 		farUsed = now;
 		if (farLods == null || farDimension != l.to) {
-			var terrain = Config.INSTANCE.visitedOnly ? null : there instanceof ServerLevel s ? new SeedTerrain(s) : terrain(there, ServerSeed.lasting());
+			var terrain = Config.INSTANCE.visitedOnly ? null : there instanceof ServerLevel s ? own(s) : terrain(there, ServerSeed.lasting());
 			if (terrain == null && !Config.INSTANCE.visitedOnly) return null;
 			closeFar();
 			farDimension = l.to;
 			farExplored = new Explored(directory(server, l.to));
-			farLods = new LodManager(terrain, farExplored, terrain == null ? null : new TileCache(directory(server, l.to), terrain.stamp()));
+			farLods = new LodManager(terrain, farExplored, terrain == null ? null : new TileCache(cache(server, l.to), terrain.stamp()));
 		}
 		farLods.setLayout(style(there.dimensionType().hasSkyLight(), PortalRenderer.packed()));
 		return farLods;
@@ -431,7 +457,7 @@ public class SeedHorizon implements ClientModInitializer {
 		level = l;
 		entered = System.nanoTime();
 		filledAfter = readyAfter = -1;
-		var server = pretendRemote ? null : Minecraft.getInstance().getSingleplayerServer();
+		var server = Replays.own();
 		remote = l != null && server == null;
 		Portals.own = server != null;
 		if (l == null) ServerSeed.leave();
@@ -477,13 +503,29 @@ public class SeedHorizon implements ClientModInitializer {
 		if (l != null && !l.dimensionType().hasCeiling()) open(server, serverLevel, l.dimension());
 	}
 
+	/** Null if a mod makes land in a way nobody knows here. Better no distance than no game. */
+	private static SeedTerrain own(ServerLevel l) {
+		try {
+			return new SeedTerrain(l);
+		} catch (RuntimeException | LinkageError e) {
+			LOG.warn("Cannot work out the land of this world, only what was explored is shown", e);
+			return null;
+		}
+	}
+
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
-		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
-		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
+		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : own(serverLevel);
+		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(cache(server, dimension), terrain.stamp()));
 	}
 
 	private static Path directory(MinecraftServer server, ResourceKey<Level> dimension) { return folder(server).resolve(Explored.fileName(dimension.identifier().toString())); }
+
+	/** The land of a recording is worked out by itself, and must not push out that of the real world. */
+	private static Path cache(MinecraftServer server, ResourceKey<Level> dimension) { return Replays.watching() ? directory(server, dimension).resolve("replay") : directory(server, dimension); }
+
+	/** Whether what the player sees is kept. */
+	static boolean saves() { return Config.INSTANCE.saveExplored && !Replays.watching(); }
 
 	private static SeedTerrain serverTerrain() { return terrain(level, ServerSeed.seed()); }
 
@@ -500,6 +542,7 @@ public class SeedHorizon implements ClientModInitializer {
 	}
 
 	private static Path folder(MinecraftServer server) {
+		if (server == null && Replays.watching()) return Replays.folder();
 		var remote = Minecraft.getInstance().getCurrentServer();
 		String world = server != null ? server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString() : remote != null ? "server_" + remote.ip : "unknown";
 		var folder = FabricLoader.getInstance().getGameDir().resolve("seedhorizon").resolve(Explored.fileName(world));
@@ -512,11 +555,11 @@ public class SeedHorizon implements ClientModInitializer {
 	private static boolean remote;
 
 	/** The seed of an own world is known, so there is nothing to search. */
-	private static boolean ownWorld() { return !pretendRemote && Minecraft.getInstance().getSingleplayerServer() != null; }
+	private static boolean ownWorld() { return Replays.own() != null; }
 
 	/** Also on while joining, or it would miss the first chunks. */
 	private static void crack() {
-		if (CRACKER) SeedCracker.run((remote || level == null && !ownWorld()) && Config.INSTANCE.findSeed && ServerSeed.wanted());
+		if (CRACKER) SeedCracker.run((remote || level == null && !ownWorld()) && !Replays.watching() && Config.INSTANCE.findSeed && ServerSeed.wanted());
 	}
 
 	private static void findSeed() {
@@ -547,7 +590,7 @@ public class SeedHorizon implements ClientModInitializer {
 		e.save();
 	}
 
-	private static void saveAsync(Explored e) { Thread.ofVirtual().start(() -> e.save(Config.INSTANCE.saveExplored)); }
+	private static void saveAsync(Explored e) { Thread.ofVirtual().start(() -> e.save(saves())); }
 
 	public static void settingsChanged() {
 		Config.INSTANCE.save();
@@ -565,7 +608,7 @@ public class SeedHorizon implements ClientModInitializer {
 			builtWith = shapes(c);
 			// Another landscape altogether.
 			closeFar();
-			var server = pretendRemote ? null : Minecraft.getInstance().getSingleplayerServer();
+			var server = Replays.own();
 			if (level != null && lods != null) {
 				close();
 				entered = System.nanoTime();

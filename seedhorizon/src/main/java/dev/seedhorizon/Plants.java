@@ -52,7 +52,8 @@ final class Plants {
 	static Kind of(BlockState s) {
 		var k = KNOWN.get(s);
 		if (k == null) {
-			KNOWN.put(s, k = Optional.ofNullable(create(s)));
+			// The model of a sign that stands askew looks like a plant.
+			KNOWN.put(s, k = Optional.ofNullable(s.getBlock() instanceof net.minecraft.world.level.block.EntityBlock ? null : create(s)));
 			k.ifPresent(p -> BY_SPRITE.putIfAbsent(p.sprite, s));
 		}
 		return k.orElse(null);

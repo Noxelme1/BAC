@@ -1,10 +1,11 @@
 // Goes into the terrain shaders of packs, see IrisTransformMixin. The same as between in lod.vsh. What it needs lies where the
 // texture matrix has no effect; without it the place stays as it is.
+float seedhorizon_round(float over, float radius) { return radius == 0.0f ? 0.0f : radius > 0.0f ? clamp(over / radius, 0.0f, 1.5f) : clamp(over / radius, -2.6f, 0.0f); }
 vec3 seedhorizon_between(vec2 d, vec2 p, vec2 from, float h, float radius, float edge) {
     float way = length(p), wayFrom = length(from), more = dot(d, p + from) / max(way + wayFrom, 0.001f);
-    float a = radius == 0.0f ? 0.0f : clamp((way - edge) / radius, 0.0f, 1.5f), b = radius == 0.0f ? 0.0f : clamp((wayFrom - edge) / radius, 0.0f, 1.5f);
+    float a = seedhorizon_round(way - edge, radius), b = seedhorizon_round(wayFrom - edge, radius), most = radius > 0.0f ? 1.5f : 2.6f;
     if (a == 0.0f && b == 0.0f) return vec3(d.x, h, d.y);
-    float turn = sin((a > 0.0f && b > 0.0f && a < 1.5f && b < 1.5f ? more / radius : a - b) * 0.5f), mid = (a + b) * 0.5f;
+    float turn = sin((a * b > 0.0f && abs(a) < most && abs(b) < most ? more / radius : a - b) * 0.5f), mid = (a + b) * 0.5f;
     float outward = min(way, edge) - min(wayFrom, edge) + 2.0f * radius * cos(mid) * turn + h * sin(a);
     vec2 side = (p * outward + (min(wayFrom, edge) + radius * sin(b)) * (d - from * (more / max(wayFrom, 0.001f)))) / max(way, 0.001f);
     return vec3(side.x, h * cos(a) - 2.0f * radius * sin(mid) * turn, side.y);

@@ -72,6 +72,10 @@ public class Start implements FabricClientGameTest {
 			System.out.println("LODTEST audit done");
 			return;
 		}
+		if ("eye".equals(System.getProperty("lodtest.only"))) {
+			EyeTest.run(ctx);
+			return;
+		}
 		if ("mix".equals(System.getProperty("lodtest.only"))) {
 			MixTest.run(ctx);
 			return;
@@ -134,6 +138,14 @@ public class Start implements FabricClientGameTest {
 			} catch (Exception e) {
 				throw new RuntimeException(e);
 			}
+			return;
+		}
+		if ("replay".equals(System.getProperty("lodtest.only"))) {
+			ReplayTest.run(ctx);
+			return;
+		}
+		if (System.getProperty("lodtest.only", "").startsWith("foreign")) {
+			ForeignTest.run(ctx);
 			return;
 		}
 		if ("builds".equals(System.getProperty("lodtest.only"))) {

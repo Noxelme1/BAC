@@ -130,6 +130,10 @@
 				"regex"
 			],
 			[
+				"private static boolean spares(Object carver) { return false; }",
+				"private static boolean spares(Object carver) { return (carver instanceof Holder<?> h ? h.value() : carver) instanceof ConfiguredWorldCarver<?> c && !c.config().replaceable.contains(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.builtInRegistryHolder()); }"
+			],
+			[
 				"if (c instanceof CaveWorldCarver cave) {",
 				"if (c.worldCarver() instanceof CaveWorldCarver cave && c.config() instanceof net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration how) {"
 			],
@@ -197,7 +201,32 @@
 			],
 			[
 				"climates.at(c.sample(x, y, z))",
-				"climates.at(random.mc.sampler().sample(x, y, z))"
+				"climates.at(random.sampler().sample(x, y, z))"
+			],
+			[
+				"n\\.generatorSettings\\(\\)\\.value\\(\\)\\.noiseRouter\\(\\)\\.depth\\(\\), density, this::sounded",
+				"random.guide(n.generatorSettings().value().noiseRouter().depth(), density), density, this::sounded",
+				"regex"
+			],
+			[
+				"boolean slow() { return distant != null && distant.slow(); }",
+				"boolean slow() { return distant != null && distant.slow() || random.coarse(); }"
+			],
+			[
+				"if (slow() || !far.grows(biome)) return null;",
+				"if (distant != null && distant.slow() || !far.grows(biome)) return null;"
+			],
+			[
+				"\t\tboolean hollow = Config.INSTANCE.caves && !draft",
+				"\t\trandom.near(exact);\n\t\tboolean hollow = Config.INSTANCE.caves && !draft"
+			],
+			[
+				"step <= (rushed || draft ? 1 :",
+				"step <= (rushed || draft ? draft && random.coarse() ? 0 : 1 :"
+			],
+			[
+				"return SeedTerrain.this.area(x, z, true); }",
+				"boolean was = random.near(true); try { return SeedTerrain.this.area(x, z, true); } finally { random.near(was); } }"
 			],
 			[
 				"Skin.system(random, filler, sea)",
@@ -316,6 +345,10 @@
 				"getStructureManager()"
 			],
 			[
+				"\tprivate List<Site> again(int cx, int cz) {\n",
+				"\tprivate List<Site> again(int cx, int cz) {\n\t\tif (world.random().coarse()) return List.of();\n"
+			],
+			[
 				"world.random().createClimateSampler(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED), world.random(), templates",
 				"world.random().mc, templates"
 			]
@@ -424,22 +457,6 @@
 			]
 		],
 		"ServerSeed.java": [
-			[
-				"\tprivate static Long typed;\n",
-				"\tprivate static Long typed;\n\n\t/** From the server itself, so there is nothing to check. It is for the mod alone: never shown, logged or saved, and no guess of the player is confirmed. */\n\tpublic static void given(long s) {\n\t\tgiven = s;\n\t\tif (level != null) result.set(null);\n\t}\n\tprivate static Long given;\n\tpublic static boolean secret() { return given != null; }\n"
-			],
-			[
-				"\t\tif (!extra.isEmpty()) structureSeeds = extra;\n",
-				"\t\tif (given != null) {\n\t\t\tif (level == null || !Rules.prepared() || given.equals(seed)) return false;\n\t\t\tseed = given;\n\t\t\tRules.fits(Rules.choices(level).stream().findFirst().orElse(null));\n\t\t\treturn true;\n\t\t}\n\t\tif (!extra.isEmpty()) structureSeeds = extra;\n"
-			],
-			[
-				"\tstatic void type(long s) {\n",
-				"\tstatic void type(long s) {\n\t\tif (given != null) {\n\t\t\tsay(\"secret\");\n\t\t\treturn;\n\t\t}\n"
-			],
-			[
-				"\t\ttold = null;\n\t\tsuggested.clear();",
-				"\t\ttold = null;\n\t\tgiven = null;\n\t\tsuggested.clear();"
-			],
 			[
 				"world.gen().getBiomeSource().createUncachedResolver(world.random())",
 				"world.random().biomes(world.gen().getBiomeSource())"
@@ -594,6 +611,35 @@
 			[
 				"import net.minecraft.world.level.levelgen.RandomState;",
 				"import dev.seedhorizon.df.RandomState;"
+			]
+		],
+		"BigGlobe.java": [
+			[
+				"import net.minecraft.world.level.levelgen.feature.Feature;",
+				"import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;"
+			],
+			[
+				"\\(Feature\\) \\(\\(Holder",
+				"(ConfiguredFeature<?, ?>) ((Holder",
+				"regex"
+			],
+			[
+				"boolean waits(Feature f)",
+				"boolean waits(ConfiguredFeature<?, ?> f)"
+			],
+			[
+				"var kind = f.getClass();",
+				"var kind = f.feature().getClass();"
+			],
+			[
+				"kind.getMethod(\"getSizedDelayedConfig\").invoke(f)",
+				"f.config()"
+			]
+		],
+		"Moulds.java": [
+			[
+				"\t\t@Override public VertexConsumer setUv3(float u, float v) { return this; }\n",
+				""
 			]
 		]
 	},

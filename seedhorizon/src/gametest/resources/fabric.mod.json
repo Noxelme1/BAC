@@ -5,6 +5,6 @@
   "name": "SeedHorizon tests",
   "environment": "*",
   "mixins": ["seedhorizon-test.mixins.json"],
-  "entrypoints": { "preLaunch": ["dev.seedhorizon.test.LandBench"], "fabric-client-gametest": ["dev.seedhorizon.test.Start"] },
+  "entrypoints": { "client": ["dev.seedhorizon.test.ReplayWatch"], "frex_flawless_frames": ["dev.seedhorizon.test.ReplayWatch$Video"], "preLaunch": ["dev.seedhorizon.test.LandBench"], "fabric-client-gametest": ["dev.seedhorizon.test.Start"] },
   "suggests": { "seedhorizon": "*" }
 }

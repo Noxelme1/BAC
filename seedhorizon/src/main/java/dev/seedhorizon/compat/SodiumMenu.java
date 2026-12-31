@@ -37,6 +37,7 @@ public final class SodiumMenu implements ConfigEntryPoint {
 				.addOption(pick("distance", SettingsScreen.DISTANCES, d.distance, v -> c.distance = v, () -> c.distance).setImpact(OptionImpact.MEDIUM))
 				.addOption(pick("quality", SettingsScreen.PIXELS, d.pixels, v -> c.pixels = v, () -> c.pixels).setImpact(OptionImpact.HIGH))
 				.addOption(pick("sharp", SettingsScreen.SHARP, d.sharp, v -> c.sharp = v, () -> c.sharp).setImpact(OptionImpact.MEDIUM))
+				.addOption(toggle("thrifty", d.thrifty, v -> c.thrifty = v, () -> c.thrifty).setImpact(OptionImpact.MEDIUM))
 				.addOption(choice("fog", Config.Fog.class, d.fog, v -> c.fog = v, () -> c.fog)), b.createOptionGroup()
 				.addOption(toggle("shade", d.shade, v -> c.shade = v, () -> c.shade))
 				.addOption(toggle("leaves", d.leaves, v -> c.leaves = v, () -> c.leaves))

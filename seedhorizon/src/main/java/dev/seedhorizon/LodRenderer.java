@@ -127,7 +127,7 @@ public final class LodRenderer {
 		return sight;
 	}
 
-	public static double farPlane(double range, double camY) { return Math.hypot(range, Math.abs(camY) + (Config.INSTANCE.planet() == 0 ? 0 : Math.min(range, Config.INSTANCE.planet()))) * 1.05 + 1024; }
+	public static double farPlane(double range, double camY) { return Math.hypot(range, Math.abs(camY) + (Config.INSTANCE.planet() == 0 ? 0 : Math.min(range, Config.INSTANCE.planet() < 0 ? -2 * Config.INSTANCE.planet() : Config.INSTANCE.planet()))) * 1.05 + 1024; }
 
 	private static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
 
@@ -601,7 +601,7 @@ public final class LodRenderer {
 		// With a shader pack the same uniform is a real colour multiplier.
 		float end = (float) lods.range;
 		// Where the horizon ends the view, nothing has to be hidden.
-		boolean open = lods.range < Config.INSTANCE.distance * 16.0 * .99 && globe.radius() > 0;
+		boolean open = lods.range < Config.INSTANCE.distance * 16.0 * .99 && globe.radius() != 0;
 		boolean f = !open && (fog == Config.Fog.FOG || fog == Config.Fog.FOG_AND_FADE), a = !open && (fog == Config.Fog.FADE || fog == Config.Fog.FOG_AND_FADE);
 		boolean fast = !(cover == null ? SeedHorizon.shadersActive() : PortalRenderer.packed());
 		Vector4f params = !fast ? new Vector4f(1, 1, 1, 1)
@@ -673,7 +673,7 @@ public final class LodRenderer {
 		}
 		// Dropped tiles must not stay in memory for this list.
 		for (int i = n; i < nearest.length && nearest[i] != null; i++) nearest[i] = null;
-		boolean depth = (fast || pulled && Veil.packs()) && cover == null && !everything;
+		boolean depth = globe.radius() >= 0 && (fast || pulled && Veil.packs()) && cover == null && !everything;
 		if (cover == null && !again) {
 			if (faced.length < n) faced = new LodManager.Tile[nearest.length];
 			else if (inSight > n) Arrays.fill(faced, n, inSight, null);
@@ -688,7 +688,7 @@ public final class LodRenderer {
 		Arrays.sort(order, 0, n);
 
 		// From high up hardly anything hides behind hills, and looking for it takes longer than drawing it.
-		boolean hills = narrow || cover != null || frames >= hillsAgain;
+		boolean hills = globe.radius() >= 0 && (narrow || cover != null || frames >= hillsAgain);
 		for (int g = 0; cover == null && g < lods.ghosts.size(); g++) most = Math.max(most, ghost(lods.ghosts.get(g), list, params, camera, ahead, anchors, globe, extras, seen, fast, now));
 		for (int o = 0; o < n; o++) {
 			LodManager.Tile t = nearest[(int) order[o]];
@@ -731,7 +731,7 @@ public final class LodRenderer {
 				way = pulled ? (Matrix4f) list.get(base).textureMatrix() : from.extras(t, globe);
 				off = new Vector3f();
 			} else if (place != null && !fast) {
-				double more = 1 + .2 * t.size / globe.radius();
+				double more = 1 + .2 * t.size / Math.abs(globe.radius());
 				calm = new Matrix4f(mv).mul(new Matrix4f(place));
 				mv.mul(new Matrix4f(new Matrix4d(place).translate(cx, 0, cz).scale(more, 1, more).translate(-cx, 0, -cz)));
 			}
@@ -1393,7 +1393,7 @@ public final class LodRenderer {
 	private static boolean hiddenBefore(int x0, int z0, int size, int top, Vec3 cam, Globe globe) {
 		double near = way(gap(cam.x, x0, size), gap(cam.z, z0, size));
 		// A tile as big as this can hold the very hills it would be hidden behind.
-		if (!narrow || bands < UP_TO.length || near < size * 3.0) return false;
+		if (!narrow || globe.radius() < 0 || bands < UP_TO.length || near < size * 3.0) return false;
 		double far = span(x0, z0, size, cam);
 		// Seen from above hills hide next to nothing, and from very high up all slopes are nearly the same number.
 		if (cam.y - top > far * .2) return false;
@@ -1456,12 +1456,12 @@ public final class LodRenderer {
 		var cam = globe.cam();
 		double half = outlines[i + 2] / 2.0, x = outlines[i] + half - cam.x, z = outlines[i + 1] + half - cam.z, way = way(x, z);
 		double low = outlines[i + 3], top = outlines[i + 4], high = (low + top) / 2 - globe.sea(), r = globe.radius(), size = half * 1.45 + (top - low) / 2 + LEAN, by = 1;
-		if (r > 0 && way > globe.flat()) {
+		if (r != 0 && way > globe.flat()) {
 			double a = (way - globe.flat()) / r, a2 = a * a;
-			if (a > .5) return false;
+			if (Math.abs(a) > .5) return false;
 			by = (globe.flat() + (r + high) * a * (1 - a2 / 6)) / way;
 			high = high * (1 - a2 / 2) - r * a2 / 2;
-			size += (r + Math.abs(high)) * a2 * a2 / 20;
+			size += (Math.abs(r) + Math.abs(high)) * a2 * a2 / 20;
 		}
 		return !seen.testSphere((float) (x * by), (float) (high + globe.sea() - cam.y), (float) (z * by), (float) size);
 	}
@@ -1737,6 +1737,7 @@ public final class LodRenderer {
 				return Math.max(0, Math.max(Math.abs(at.x), Math.abs(at.y)) / at.w - half);
 			}
 			@Override public double zoom() { return zoom; }
+			@Override public Globe inside() { return globe.radius() < 0 ? globe : null; }
 			@Override public double real() { return real; }
 			@Override public boolean covered(int x0, int z0, int size) { return done(x0 >> 4, z0 >> 4, size >> 4); }
 			@Override public double rise() { return rise; }

@@ -42,7 +42,7 @@ final class TemporalTest {
 				ctx.waitTicks(60);
 				for (int k = 0; k < 1500 && ctx.computeOnClient(mc -> SeedHorizon.lods().busy()); k++) ctx.waitTick();
 				ctx.waitTicks(60);
-				for (var how : new Config.Smoothing[]{Config.Smoothing.OFF, Config.Smoothing.TEMPORAL}) {
+				for (var how : new Config.Smoothing[]{Config.Smoothing.OFF, Boolean.getBoolean("lodtest.shaded") ? Config.Smoothing.SHADED : Config.Smoothing.TEMPORAL}) {
 					String name = "lod-temporal-" + s + "-" + (how == Config.Smoothing.OFF ? "off" : "on");
 					sp.getServer().runCommand("tp @a " + spots[s]);
 					ctx.runOnClient(mc -> Config.INSTANCE.smooth = how);

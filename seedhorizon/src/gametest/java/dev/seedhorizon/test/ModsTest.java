@@ -12,6 +12,22 @@ final class ModsTest {
 		u.setSeed(seed.startsWith("@") ? UpTest.read(seed.substring(1)) : seed);
 		String type = System.getProperty("lodtest.preset", "");
 		if (!type.isEmpty()) u.setWorldType(java.util.stream.Stream.concat(u.getNormalPresetList().stream(), u.getAltPresetList().stream()).filter(w -> w.preset().getRegisteredName().equals(type)).findFirst().orElseThrow());
+		// A certain place of the real earth: latitude,longitude,metres per block.
+		String place = System.getProperty("lodtest.place", "");
+		if (!place.isEmpty()) u.updateDimensions((registries, dims) -> {
+			var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, registries);
+			var gen = net.minecraft.world.level.chunk.ChunkGenerator.CODEC.encodeStart(ops, dims.overworld()).getOrThrow().getAsJsonObject();
+			var at = place.split(",");
+			for (var o : new com.google.gson.JsonObject[]{gen.getAsJsonObject("settings"), gen.getAsJsonObject("biome_source").getAsJsonObject("settings")}) {
+				o.addProperty("spawn_latitude", Double.parseDouble(at[0]));
+				o.addProperty("spawn_longitude", Double.parseDouble(at[1]));
+				o.addProperty("world_scale", Double.parseDouble(at[2]));
+				o.addProperty("enable_roads", true);
+				o.addProperty("enable_buildings", true);
+			}
+			System.out.println("LODTEST place " + gen.getAsJsonObject("settings"));
+			return dims.replaceOverworldGenerator(registries, net.minecraft.world.level.chunk.ChunkGenerator.CODEC.parse(ops, gen).getOrThrow());
+		});
 	}
 
 	static void run(ClientGameTestContext ctx) {
@@ -34,7 +50,9 @@ final class ModsTest {
 			if (remote) {
 				ctx.waitTicks(60);
 				System.out.println("LODTEST mods before the seed: " + ctx.computeOnClient(mc -> dev.seedhorizon.ServerSeed.seed() + ", " + (SeedHorizon.lods() == null ? "nothing" : SeedHorizon.lods().waiting())));
-				ctx.runOnClient(mc -> mc.player.connection.sendCommand("seedhorizon seed " + System.getProperty("lodtest.seed", "1234")));
+				// Either the player types it in, or the server tells the mod like our plugin does.
+				if (Boolean.getBoolean("lodtest.given")) sp.getServer().runOnServer(server -> { for (var p : server.getPlayerList().getPlayers()) net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(p, given(p.level().getSeed() + Integer.getInteger("lodtest.off", 0))); });
+				else ctx.runOnClient(mc -> mc.player.connection.sendCommand("seedhorizon seed " + System.getProperty("lodtest.seed", "1234")));
 				for (int i = 0; i < 60 && ctx.computeOnClient(mc -> dev.seedhorizon.ServerSeed.seed()) == null; i++) ctx.waitTicks(10);
 				System.out.println("LODTEST mods seed accepted: " + ctx.computeOnClient(mc -> dev.seedhorizon.ServerSeed.seed()));
 			}
@@ -60,6 +78,16 @@ final class ModsTest {
 					System.out.println("LODTEST mods colour " + d + ": " + ctx.computeOnClient(mc -> colour(mc, px, pz)));
 				}
 			}
+		}
+	}
+
+	private static net.minecraft.network.protocol.common.custom.CustomPacketPayload given(long seed) {
+		try {
+			var c = Class.forName("dev.seedhorizon.GivenSeed").getDeclaredConstructor(long.class);
+			c.setAccessible(true);
+			return (net.minecraft.network.protocol.common.custom.CustomPacketPayload) c.newInstance(seed);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 

@@ -17,7 +17,8 @@ public final class LodManager implements AutoCloseable {
 	private static final int N = TileData.N;
 	/** Megabytes sent to the graphics card in one frame. */
 	public static final int USUAL_UPLOAD = 24;
-	private static final int WORLD_LIMIT = 30_000_000;
+	/** Nine times as far as the border of the world, so that sums still fit into a number. */
+	private static final int WORLD_LIMIT = Config.FARTHEST * 16;
 	/** Explored chunks are still visible at this cell size. */
 	private static final int EXPLORED_MAX_STEP = 32;
 
@@ -338,6 +339,8 @@ public final class LodManager implements AutoCloseable {
 		default double above(int top) { return Math.max(0, rise() - 456); }
 		/** Changes with everything but the position that the choice of tiles depends on. */
 		default long state() { return System.nanoTime(); }
+		/** The hollow ball the land lies in, if it does. */
+		default Globe inside() { return null; }
 		/** Changes with the direction the player looks. */
 		default long look() { return 0; }
 		/** Whether the camera is below the ground, with no daylight around it. */
@@ -366,7 +369,20 @@ public final class LodManager implements AutoCloseable {
 	public double fullReach() {
 		if (forced >= 0) return 0;
 		// With a shader pack every block needs a face of its own, in a format several times as big.
-		return Config.INSTANCE.sharp * 16 * (layout == null || layout.compact() ? 1 : .5) * Pace.scale * room;
+		return Config.INSTANCE.thrifty ? Math.min(asked(), eye() * (view == null ? 1 : view.zoom())) : asked();
+	}
+
+	private double asked() { return Config.INSTANCE.sharp * 16 * (layout == null || layout.compact() ? 1 : .5) * Pace.scale * room; }
+
+	/** Nobody can tell blocks of this size on screen, in pixels, from pairs of them. For tests it can be changed. */
+	public static double tiny = 1.5;
+	/** Down to columns of this size, in pixels, refining can still be seen. */
+	static final double SEEN = 2;
+
+	/** From this distance on single blocks are tiny without zoom. */
+	private static double eye() {
+		var c = Config.INSTANCE;
+		return c.quality() * 64 * c.pixels / Math.min(tiny, c.pixels);
 	}
 
 	/** Tiles on screen that still wait for more detail, and those of them that lack even the quick version. */
@@ -603,7 +619,7 @@ public final class LodManager implements AutoCloseable {
 		}
 		boolean atOnce = opening || way > JUMP * high();
 		int top = 0;
-		while (top < 18 && (double) (N << top) < range / 2) top++;
+		while (top < 21 && (double) (N << top) < range / 2) top++;
 		topLevel = top;
 		int size = N << top;
 		int x0 = (int) Math.floor((x - range) / size), x1 = (int) Math.floor((x + range) / size);
@@ -862,7 +878,7 @@ public final class LodManager implements AutoCloseable {
 		Tile t = tiles.get(key(level, tx, tz));
 		if (t == null) t = make(level, tx, tz);
 		if (view.aside(t.x0, t.z0, t.size) > 1 / AHEAD_ZOOM || !view.onScreen(t.x0, t.z0, t.size)) return;
-		if (level > 0 && (inReach(t) || coarse(t, 1, AHEAD_ZOOM, 1, LEAST))) for (int c = 0; c < 4; c++) ahead(out, level - 1, tx * 2 + (c & 1), tz * 2 + (c >> 1));
+		if (level > 0 && (inReach(t, Config.INSTANCE.thrifty ? Math.min(asked(), eye() * AHEAD_ZOOM) : reach) || coarse(t, 1, AHEAD_ZOOM, 1, LEAST))) for (int c = 0; c < 4; c++) ahead(out, level - 1, tx * 2 + (c & 1), tz * 2 + (c >> 1));
 		else if (!t.ready || t.draft) out.add(t);
 	}
 
@@ -1029,7 +1045,9 @@ public final class LodManager implements AutoCloseable {
 	/** Single blocks come in whole squares, or the sizes between would be built at the edge, only to be replaced when it moves on. */
 	private static final int SQUARE = 2;
 
-	private boolean inReach(Tile t) {
+	private boolean inReach(Tile t) { return inReach(t, !Config.INSTANCE.thrifty || view.zoom() <= 1 || zoom(t) > 1 ? reach : Math.min(reach, eye())); }
+
+	private boolean inReach(Tile t, double reach) {
 		int up = Math.max(0, SQUARE - t.level);
 		return reach > 0 && away(distance(t.level + up, t.tx >> up, t.tz >> up), above(t)) < reach;
 	}
@@ -1136,6 +1154,12 @@ public final class LodManager implements AutoCloseable {
 	private boolean coarse(Tile t, double finer, double zoom, double strip, double least) {
 		// From high up even the land right below is far away.
 		double d = away(distance(t.level, t.tx, t.tz), above(t)), r = Config.INSTANCE.planet();
+		var ball = view.inside();
+		// Seen from inside a hollow ball the other side is nearer than the way there along the land, and one looks straight at it.
+		if (ball != null) {
+			d = ball.away(distance(t.level, t.tx, t.tz), farthest(t));
+			least = 1;
+		}
 		// Tiles are flat pieces of the planet, so their corners must not stick out visibly.
 		// The rim of the map is cut finer, or the horizon would show the corners of huge tiles.
 		if (t.size > range / 8 && farthest(t) > range) return true;
@@ -1144,7 +1168,7 @@ public final class LodManager implements AutoCloseable {
 		// A strong zoom shows a long strip of land with thousands of tiles, where a little less is hard to notice.
 		if (zoom > 1) zoom = Math.max(1, Math.pow(zoom, .88) * strip);
 		// Going back to coarse a bit later than to fine keeps tiles from jumping to and fro.
-		return d < Config.INSTANCE.quality() * Pace.scale * finer * room * zoom * flat * t.size || r > 0 && (double) t.size * t.size / (4 * r) > (3 + d * .003) / room;
+		return d < Config.INSTANCE.quality() * Pace.scale * finer * room * zoom * flat * t.size || r != 0 && (double) t.size * t.size / (4 * Math.abs(r)) > (3 + d * .003) / room;
 	}
 
 	private static final int BEHIND = 400_000, RESERVE = 300_000;

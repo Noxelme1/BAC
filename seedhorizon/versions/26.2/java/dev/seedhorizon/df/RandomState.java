@@ -107,11 +107,25 @@ public final class RandomState {
 		return new Flat(getSampler(r.temperature()), getSampler(r.vegetation()), getSampler(r.continents()), getSampler(r.erosion()), getSampler(r.ridges()));
 	}
 
+	private volatile net.minecraft.world.level.biome.Climate.Sampler sampler;
+
+	/** The climate as chunks get it: with one value for a square of 4 blocks where the functions say so, which the game's own sampler leaves out. */
+	public net.minecraft.world.level.biome.Climate.Sampler sampler() {
+		if (settings == null) return mc.sampler();
+		if (sampler == null) {
+			var c = climate();
+			var depth = getSampler(settings.noiseRouter().depth());
+			sampler = new net.minecraft.world.level.biome.Climate.Sampler(c.temperature().f(), c.humidity().f(), c.continentalness().f(), c.erosion().f(), depth.f(), c.weirdness().f(), mc.sampler().spawnTarget());
+		}
+		return sampler;
+	}
+
 	/** Biomes by quarters of 4 blocks, straight from the game. */
 	public BiomeManager.NoiseBiomeSource biomes(BiomeSource source) {
-		var s = mc.sampler();
 		// Others add to the game's sampler what theirs needs, like the seed for the End.
-		if (!(source instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource)) return (x, y, z) -> source.getNoiseBiome(x, y, z, s);
+		// The one of Lithostitched only changes what the climate leads to.
+		if (!(source instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource) && !source.getClass().getSimpleName().equals("InjectorBiomeSource")) return (x, y, z) -> source.getNoiseBiome(x, y, z, mc.sampler());
+		var s = sampler();
 		if (upright == null) upright = upright(s);
 		if (!upright) return (x, y, z) -> source.getNoiseBiome(x, y, z, s);
 		var columns = new Climate.Sampler(new Column(s.temperature(), false), new Column(s.humidity(), false), new Column(s.continentalness(), false), new Column(s.erosion(), false), new Column(s.depth(), true), new Column(s.weirdness(), false), s.spawnTarget());
@@ -243,4 +257,9 @@ public final class RandomState {
 	}
 
 	public static Set<DensityFunction> nothing() { return Collections.newSetFromMap(new IdentityHashMap<>()); }
+
+	/** These three are for Terrain Diffusion, which only exists for older versions. */
+	public boolean coarse() { return false; }
+	public boolean near(boolean near) { return false; }
+	public DensityFunction guide(DensityFunction named, DensityFunction density) { return named; }
 }

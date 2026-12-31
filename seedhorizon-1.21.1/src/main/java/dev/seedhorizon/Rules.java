@@ -199,7 +199,7 @@ public record Rules(long seed, RegistryAccess registries, ChunkGenerator gen, Ra
 
 	private static RandomState random(RegistryAccess registries, ChunkGenerator gen, long seed) {
 		var settings = gen instanceof NoiseBasedChunkGenerator n ? n.generatorSettings().value() : NoiseGeneratorSettings.dummy();
-		return RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings, gen instanceof NoiseBasedChunkGenerator);
+		return RandomState.create(registries.lookupOrThrow(Registries.NOISE), seed, settings, gen instanceof NoiseBasedChunkGenerator).filled(registries);
 	}
 
 	@Override public int getMinBuildHeight() { return type.minY(); }

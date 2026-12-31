@@ -15,7 +15,9 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The upright and level faces of a block's real model, in sixteenths of a block. Any thread. */
-record Form(boolean full, Face[] faces) {
+record Form(boolean full, Face[] faces, boolean known) {
+	Form(boolean full, Face[] faces) { this(full, faces, true); }
+
 	/** PLAIN: small parts such as a lantern use a corner of their picture; the average colour of that corner is close enough. */
 	static final int CUTOUT = 1, CLEAR = 2, PLAIN = 4;
 
@@ -26,11 +28,22 @@ record Form(boolean full, Face[] faces) {
 
 	private static final ConcurrentHashMap<BlockState, Form> KNOWN = new ConcurrentHashMap<>();
 
-	static void forget() { KNOWN.clear(); }
+	static void forget() {
+		KNOWN.clear();
+		Moulds.forget();
+	}
+
+	/** The model of these does not show all of them. */
+	private static boolean more(BlockState s) { return s.is(net.minecraft.world.level.block.Blocks.BELL); }
 
 	static Form of(BlockState s) {
 		Form f = KNOWN.get(s);
-		if (f == null) KNOWN.put(s, f = create(s));
+		if (f == null) {
+			f = create(s);
+			if (Boolean.getBoolean("lodtest.forms") && s.getBlock() instanceof net.minecraft.world.level.block.EntityBlock) System.out.println("LODTEST form " + s + " " + f.faces.length + " " + java.util.Arrays.toString(f.faces).replace("Face", ""));
+			// Otherwise it is only for now.
+			if (f.known) KNOWN.put(s, f);
+		}
 		return f;
 	}
 
@@ -46,6 +59,9 @@ record Form(boolean full, Face[] faces) {
 	}
 
 	private static Form create(BlockState s) {
+		// What stands askew, such as a sign, is turned to the next side.
+		var turned = net.minecraft.world.level.block.state.properties.BlockStateProperties.ROTATION_16;
+		if (s.hasProperty(turned)) s = s.setValue(turned, (s.getValue(turned) + 2) / 4 * 4 & 15);
 		var out = new ArrayList<Face>();
 		if (!s.getFluidState().isEmpty() && s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
 			short sprite = Looks.sprite(net.minecraft.resources.Identifier.withDefaultNamespace(s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) ? "block/lava_still" : "block/water_still"));
@@ -76,8 +92,10 @@ record Form(boolean full, Face[] faces) {
 			full = !List.of(0, 1, 2, 3, 4, 5).stream().anyMatch(i -> one[i] == null);
 			if (full) return new Form(true, one);
 		}
+		var made = out.isEmpty() || more(s) ? Moulds.of(s) : List.<Face>of();
+		if (made != null) out.addAll(made);
 		if (out.isEmpty()) {
-			// Chests, beds and the like are drawn by code. Their outline has to do.
+			// Where nobody can tell, the outline has to do.
 			short sprite = Looks.sprite(models.getParticleMaterial(s).sprite());
 			for (var b : s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).toAabbs()) for (int side = 0; side < 6; side++) {
 				int[] c = {at(b.minX), at(b.minY), at(b.minZ), at(b.maxX), at(b.maxY), at(b.maxZ)};
@@ -87,7 +105,7 @@ record Form(boolean full, Face[] faces) {
 				out.add(new Face(side, c[0], c[1], c[2], c[3], c[4], c[5], sprite, -1, 0, false));
 			}
 		}
-		return new Form(false, out.toArray(Face[]::new));
+		return new Form(false, out.toArray(Face[]::new), made != null);
 	}
 
 	private static int at(double v) { return Math.clamp(Math.round(v * 16), 0, 16); }

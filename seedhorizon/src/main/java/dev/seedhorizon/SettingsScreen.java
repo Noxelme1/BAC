@@ -16,11 +16,11 @@ import net.minecraft.network.chat.Component;
 
 /** Without Sodium: opened from the video settings. With it, compat.SodiumMenu shows the same in its menu. */
 public class SettingsScreen extends Screen {
-	public static final List<Integer> DISTANCES = List.of(64, 128, 256, 512, 1024, 2048, 4096, 8192, 16_384, 32_768, 65_536, 131_072, Config.BORDER);
+	public static final List<Integer> DISTANCES = List.of(64, 128, 256, 512, 1024, 2048, 4096, 8192, 16_384, 32_768, 65_536, 131_072, Config.BORDER, 4 << 20, 8 << 20, Config.FARTHEST);
 	/** The largest a column may be on screen. */
 	public static final List<Float> PIXELS = List.of(16f, 12f, 8f, 6f, 4f, 3f, 2f, 1.5f, 1f);
-	/** Radius of the planet, from flat over a tiny one to the moon, mars and the earth. */
-	public static final List<Integer> RADII = List.of(0, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10_000, 12_500, 15_000, 20_000, 30_000, 45_000, 60_000, 100_000,
+	/** Radius of the planet, from flat over a tiny one to the moon, mars and the earth. Before that the hollow ones, which bend up, from wide to tiny. */
+	public static final List<Integer> RADII = List.of(-1_000_000, -300_000, -150_000, -100_000, -60_000, -45_000, -30_000, -20_000, -15_000, -10_000, -8000, -6000, -5000, -4000, -3000, -2500, -2000, -1500, -1000, 0, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10_000, 12_500, 15_000, 20_000, 30_000, 45_000, 60_000, 100_000,
 		150_000, 300_000, 500_000, 1_000_000, 1_737_000, 3_390_000, Config.MAX_RADIUS);
 
 	public static final List<Integer> SHARP = List.of(8, 16, 32, 48, 64, 96);
@@ -77,8 +77,9 @@ public class SettingsScreen extends Screen {
 				slider("threads", IntStream.rangeClosed(0, Runtime.getRuntime().availableProcessors()).boxed().toList(), c.threads, SettingsScreen::threads, v -> c.threads = v);
 				toggle("auto", c.auto, v -> c.auto = v);
 				toggle("refine", c.refine, v -> c.refine = v);
+				toggle("thrifty", c.thrifty, v -> c.thrifty = v);
 				toggle("force_vulkan", c.forceVulkan, v -> c.forceVulkan = v);
-				report();
+				button("log", () -> SeedHorizon.report(null));
 				if (Config.DIRECT) toggle("direct_present", c.directPresent, v -> c.directPresent = v);
 			}
 			case "terrain" -> {
@@ -94,6 +95,7 @@ public class SettingsScreen extends Screen {
 				toggle("visited_only", c.visitedOnly, v -> c.visitedOnly = v);
 				toggle("fixed_trees", c.fixedTrees, v -> c.fixedTrees = v);
 				toggle("find_seed", c.findSeed, v -> c.findSeed = v);
+				button("import", () -> Import.start(null));
 			}
 			default -> {
 				slider("curvature", RADII, (int) c.planet(), SettingsScreen::planet, c::bend);
@@ -110,7 +112,7 @@ public class SettingsScreen extends Screen {
 	public static Component name(Number v) {
 		if (v instanceof Float f) return text("quality." + (f == Math.round(f) ? String.valueOf(Math.round(f)) : f.toString().replace('.', '_')));
 		int n = v.intValue();
-		return n == Config.BORDER ? text("distance.border") : Component.translatable("options.chunks", n >= 1024 && n % 1024 == 0 ? n / 1024 + "k" : String.valueOf(n));
+		return n == Config.BORDER ? text("distance.border") : Component.translatable("options.chunks", n % (1 << 20) == 0 ? (n >> 20) + "M" : n >= 1024 && n % 1024 == 0 ? n / 1024 + "k" : String.valueOf(n));
 	}
 
 	public static Component memory(int mb) { return mb == 0 ? text("auto_value") : Component.translatable("seedhorizon.mb", mb); }
@@ -119,6 +121,7 @@ public class SettingsScreen extends Screen {
 
 	public static Component planet(int radius) {
 		if (radius == 0) return CommonComponents.OPTION_OFF;
+		if (radius < 0) return Component.translatable("seedhorizon.curvature.inside", planet(-radius));
 		String name = radius == Config.MAX_RADIUS ? "earth" : radius == 3_390_000 ? "mars" : radius == 1_737_000 ? "moon" : null;
 		return name != null ? text("curvature." + name) : Component.translatable("seedhorizon.km", String.format(Locale.ROOT, radius % 1000 == 0 ? "%.0f" : "%.1f", radius / 1000.0));
 	}
@@ -150,11 +153,11 @@ public class SettingsScreen extends Screen {
 		cycle(key, List.of(true, false), value, v -> v ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF, set);
 	}
 
-	private void report() {
-		addRenderableWidget(Button.builder(text("log"), b -> {
+	private void button(String key, Runnable does) {
+		addRenderableWidget(Button.builder(text(key), b -> {
 			b.active = false;
-			SeedHorizon.report(null);
-		}).tooltip(Tooltip.create(text("log.tip"))).bounds(x(), y(), 150, 20).build());
+			does.run();
+		}).tooltip(Tooltip.create(text(key + ".tip"))).bounds(x(), y(), 150, 20).build());
 		row++;
 	}
 

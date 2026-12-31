@@ -137,12 +137,16 @@ final class SameTest {
 				ctx.runOnClient(mc -> mc.options.renderDistance().set(r ? radius : Integer.getInteger("lodtest.part", 2)));
 				server.runCommand(String.format(Locale.ROOT, "tp @a %d.5 %d %d.5 %s %s", x, p.length > 5 ? y + Integer.parseInt(p[4]) : Math.max(y, 63) + Integer.parseInt(p[4]), z, p[2], p[3]));
 				ctx.waitTicks(20);
-				for (int w = 0; w < 600; w += 5) {
+				long since = System.nanoTime();
+				for (int w = 0; w < Integer.getInteger("lodtest.most", 600); w += 5) {
 					if (ctx.computeOnClient(mc -> r ? mc.levelRenderer.hasRenderedAllSections() && mc.level.getChunkSource().getLoadedChunksCount() >= (2 * radius + 1) * (2 * radius + 1) * .8 : SeedHorizon.lods() != null && SeedHorizon.lods().unfinished == 0 && SeedHorizon.lods().extra == 0 && SeedHorizon.lods().reach >= SeedHorizon.lods().fullReach())) break;
 					ctx.waitTicks(5);
 				}
+				System.out.println("LODTEST same " + i + (r ? " real" : " distant") + " after " + (System.nanoTime() - since) / 1000000000 + " s: " + ctx.computeOnClient(mc -> r ? mc.level.getChunkSource().getLoadedChunksCount() + " chunks" : SeedHorizon.lods().waiting()));
 				ctx.waitTicks(r ? 30 : Integer.getInteger("lodtest.wait", 4));
 				if (!r) System.out.println("LODTEST same " + i + " " + dev.seedhorizon.Cost.HOUSES.times.sum() + " times houses " + dev.seedhorizon.Cost.HOUSES.nanos.sum() / 1000000 + " ms, ground " + dev.seedhorizon.Cost.SHAPE.nanos.sum() / 1000000 + " ms, trees " + dev.seedhorizon.Cost.TREES.nanos.sum() / 1000000 + " ms, " + ctx.computeOnClient(mc -> SeedHorizon.lods().shown()));
+				String[] count = System.getProperty("lodtest.count", "").split(" ");
+				if (count.length > 2) server.runOnServer(l -> dev.seedhorizon.Compare.sources(l, count[0], Integer.parseInt(count[1]), Integer.parseInt(count[2]), 5));
 				for (String t : times.split(",")) {
 					server.runCommand("time set " + t);
 					ctx.waitTicks(pack.isEmpty() ? 6 : 40);

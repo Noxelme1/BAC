@@ -21,6 +21,7 @@ import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HugeMushroomBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -233,8 +234,10 @@ class Capture implements BlockAndTintGetter {
 	/** Whether natural ground goes on below, instead of floating with daylight or a lot of air somewhere under it. Dark rooms in between do not count. */
 	private boolean grounded(int x, int y, int z) {
 		for (int b = y - 1, solid = 0, air = 0; b >= low << 4 && solid < 24; b--) {
-			if (!empty(at(x, b, z))) {
-				solid++;
+			BlockState s = at(x, b, z);
+			if (!empty(s)) {
+				// What towers and bridges are built of proves nothing. In the badlands there is rock under the terracotta soon enough.
+				if (natural(s) && !s.is(BlockTags.TERRACOTTA) && !s.is(Blocks.DRIPSTONE_BLOCK)) solid++;
 				air = 0;
 			} else if (solid >= 6 && distant != null && distant.caverns()) return true;
 			else if (light(x, b, z) >> 4 > 0 || ++air >= 20 && b >= sea) return false;
@@ -257,7 +260,7 @@ class Capture implements BlockAndTintGetter {
 		built = scratch.built;
 		for (int c = 0; c < cells; c++) {
 			BlockState s = blocks.at(c & 15, base + (c >> 8), c >> 4 & 15);
-			if (s == null || s.isAir() || s.getCollisionShape(this, BlockPos.ZERO).isEmpty() && s.getLightEmission() == 0) continue;
+			if (s == null || s.isAir() || s.getCollisionShape(this, BlockPos.ZERO).isEmpty() && s.getLightEmission() == 0 && !(s.getBlock() instanceof EntityBlock)) continue;
 			built[c] = s;
 		}
 		int[] out = faces(Minecraft.getInstance().getBlockColors(), scratch.full);
@@ -352,7 +355,7 @@ class Capture implements BlockAndTintGetter {
 					}
 					continue;
 				}
-				if (!snow && !lava && !s.is(Blocks.POWDER_SNOW) && s.getCollisionShape(this, pos).isEmpty() && s.getLightEmission() == 0) continue;
+				if (!snow && !lava && !s.is(Blocks.POWDER_SNOW) && s.getCollisionShape(this, pos).isEmpty() && s.getLightEmission() == 0 && !(s.getBlock() instanceof EntityBlock)) continue;
 				if (!(snow ? natural(under) && grounded(x, y - 1, z) : natural(s) && (floats || pool >= 0 && y < sea || grounded(x, y, z)))) {
 					built[c] = s;
 					any = true;

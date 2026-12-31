@@ -7,13 +7,13 @@ This file replaces reading the chat again: look here first, then search the code
 ## Versions
 | Minecraft | Loader | State | Notes |
 |---|---|---|---|
-| 26.4.1 | Fabric | 0.10.4 | Vulkan |
-| 26.3 | Fabric | 0.10.4 | OpenGL by default, `-Pmc=26.3` |
-| 26.2 | Fabric | 0.10.4 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
-| 1.21.11 | Fabric | 0.10.3 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
-| 1.21.1 | NeoForge | 0.10.3 | likewise |
+| 26.4.1 | Fabric | 0.11.0 | Vulkan |
+| 26.3 | Fabric | 0.11.0 | OpenGL by default, `-Pmc=26.3` |
+| 26.2 | Fabric | 0.11.0 | OpenGL by default, `-Pmc=26.2`, differences in `versions/26.2`; needs Sodium 0.9.3 together with Iris 1.11.4 |
+| 1.21.11 | Fabric | 0.11.0 | generated from the main version (`port/port.py`, `rules.py`, `new.py`) |
+| 1.21.1 | NeoForge | 0.11.0 | likewise |
 
-Side editions 0.10.4: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only). 0.10.4 changes nothing for 1.21.11 and 1.21.1, which have no anti-aliasing of ours.
+Side editions: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgubby`, 26.3 only). Server plugin: `seedhorizon-server`. 1.21.11 and 1.21.1 have no anti-aliasing of ours, so no soft shadows over time either, and no land made by Tellus.
 
 ## Where things are (`seedhorizon/src/main/java/dev/seedhorizon`)
 - `LodManager` – which tile is built at which cell size (step 1, 2, 4 … 64+), order, threads. `draft` = rough placeholder, `rushed` = on quick ground.
@@ -24,7 +24,9 @@ Side editions 0.10.4: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - `Mesher` – faces of a tile. `Looks` – colours and textures. `LodRenderer` – drawing. `Veil` – leaves out what is hidden. `Joiner` – makes big faces of small ones. `Foliage` – leaves inside of real trees.
 - `Buildings` – structures. `Explored`, `Capture` – visited chunks on servers. `TileCache` – tiles on disk.
 - `Islands` – noise of the End islands. `Journal` – problem report. `Pace` – adapts to the speed of the machine.
-- `Alpina`, `Tellus`, `Distant` – terrain mods. `IrisFar` – shaders for the distance. `src/cracker` – finding the seed on servers.
+- `Import` with `Rocks` (Voxy) and `Sqlite`, `Unpack` (Distant Horizons) – takes over what these mods have saved. `Replays` – Flashback. `Moulds` – chests and the like, `Beams` – beacon beams.
+- `GivenSeed` – the seed from our server plugin (`../seedhorizon-server`).
+- `Alpina`, `BigGlobe` (with `Quiet`), `Tellus`, `Distant` – terrain mods. In the older versions `df/Eroded` (FreeTerraForged) and `df/Diffused` (Terrain Diffusion). `IrisFar` – shaders for the distance. `src/cracker` – finding the seed on servers.
 - Releases: `build/releases.sh` puts finished versions on GitHub. Tests: `src/gametest`. The same view as LOD and as real chunks: `SameTest` (`build/tw.sh`); ground against the game: `LandBench` (`build/land.sh`).
 
 ## Settled results
@@ -50,6 +52,17 @@ Side editions 0.10.4: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - **Double water at the border (0.10.3):** for its distance check Sodium makes every section one block bigger on all sides. `LodRenderer.beside` and `deep` now use the same limit; before, chunks exactly there had both waters.
 - **Leaves with MoreCulling (0.10.3):** hidden sides of leaves are left out there, too, and never the wrong ones.
 - **Problem report (0.10.3):** `/bigahhhchunks log [note]` or the button on the performance page writes `logs/bigahhhchunks-*.txt` (`Journal`): settings, what is loaded and why something waits, a map of the chunks around, recent stutters. No seed, no server address.
+- **Caves in the distance (0.11.0)** are off by default, once also for settings from before; the switch is in the options. Trial chambers and tunnels underground need them, too.
+- **Skip invisible detail (0.11.0, `Config.thrifty`, on by default):** tiles get no finer than what the eye can tell apart (`LodManager.eye`, 1.5 px), and refining ends at 2 px instead of 1. Zooming raises the limit at once, so a zoomed picture is the same as without it. Measured on 26.4.1 at 2560x1440: normal view 4-8 % fewer faces and about 10 % less memory on the card; after refining 1.5 GB instead of 4.6 GB on the card, half as many faces, 0.1-2 % of the pixels changed. Zoomed 5x: no pixel changed. With shader packs only the refining part helps. Test: `EyeTest` (`lodtest.only=eye`, `lodtest.wasteful` for the old behaviour); empty the tile cache of the test world before comparing times.
+- **Curvature inwards (0.11.0):** a radius below 0 is the inside of a hollow ball. The formula is in `core/lod.vsh` (main and ports' base) **and** in the ports' own `pack.vsh`; if one of them misses it, the distant land vanishes there without an error. `Veil` is off while the land bends inwards.
+- **Things and beams in distant land (0.11.0):** chests, beds, banners, shulker boxes, pots (`Moulds`) and beams of beacons (`Beams`). A beacon without a beam is forgotten only when seen so twice, as the game needs 4 s to work a beam out.
+- **Beyond the world border (0.11.0):** the distance slider goes on past it.
+- **Soft shadows over time (0.11.0, 26.x):** own step of the anti-aliasing setting, `core/temporal_shade.fsh`, 0.065 ms.
+- Test games do not catch the mouse any more (`mixin/MouseMixin` of the tests). In the ports `-Pprobe.run="command;command"`, `-Pprobe.bend=-1000`, `-Pprobe.fov=30` and (1.21.1, 1.21.11) `-Pprobe.import=folder` set up what is to be seen. Stay at a place for at least 10 s after changing blocks: a chunk recorded while its light was still being worked out keeps it until the next visit.
+- **Taking over Distant Horizons and Voxy (0.11.0):** ground the same as in chunks we recorded ourselves in 97.9 % (Distant Horizons) and 99.9 % (Voxy) of all columns. On 1.21.11 and 1.21.1 both kinds load as well (looked at, not compared column by column). Beams of beacons are not taken over.
+- **Flashback (0.11.0):** replays show the distant land (`Replays`), checked on 26.4.1 only.
+- **Server plugin (0.11.0):** hands only the seed to players who have this mod; the player is not shown it. Never run on a real server.
+- **Things hanging in the air** in visited chunks were filled down to the ground when they were made of dripstone or terracotta: `Capture.grounded` counts only natural blocks as ground, and those two not at all.
 - **Crash 0xC0000005 while loading resources** with the big test pack on 26.3 also happens without this mod (several runs with `-Pbare`).
 - **Lithium** replaces `ServerChunkCache.getChunk`; a mixin into it needs a higher priority and `HEAD`, or the game crashes at the start. Each release has to start with the usual speed mods (Lithium, C2ME, FerriteCore, ScalableLux, ImmediatelyFast).
 - **JJThunder:** works on 26.2, 1.21.11 and 1.21.1. On 26.3/26.4.1 Minecraft itself cannot load the pack. Far tiles: 260–400 ms → 17–68 ms.
@@ -57,6 +70,15 @@ Side editions 0.10.4: DHShaders (`-Pfarshaders`, 26.3 and 26.4.1), Gubby (`-Pgub
 - **Trees:** place, size and kind match the real ones up to cell size 16. Beyond that and in unfinished tiles there was one guessed kind per biome (forest = only oak), so kinds could not be told apart. `Grove` replaces that guess: mean colours now match in eight biomes and birches show among oaks. Learning blocked all threads at the start (tree time 10.6 s → 44.7 s), so it only happens when idle: tiles are marked `guessed` and made again (`LodManager.polish`), start time as before (10.6 s).
 
 ## Generation mods
+Land of their own:
+- **Big Globe (26.3):** plants of a chunk are drawn in the mod's own order with its own random numbers, delayed trees grow afterwards in the order of the game's block entities. Entrances of caves are left out.
+- **FreeTerraForged (1.21.1):** leaves holes in the functions of the land that only the game's own noise fills (`df/RandomState`). Close by the land is taken from its eroded squares (`df/Eroded`), further away from single points: ground off 0.00 blocks at step 1, 2.3 at step 8. Its land has to be switched on by a preset; without one it is the game's.
+- **Terrain Diffusion (1.21.1, 1.21.11):** a neural network draws squares of 256 blocks, 0.7-3 s each on an RX 6700 XT. Up to step 4 these are used, beyond that the network's own coarse map (`df/Diffused`): off by 2.5-4 blocks on average, 2-30 ms a tile. Villages are not shown there from afar. Tested with land worked out beforehand by the real network, as both do not fit into the memory allowed for tests.
+- **Tellus (26.x):** houses, streets, trees, the Eiffel Tower and the Golden Gate Bridge are set by the mod's own steps into our stand-in chunks (`Tellus.plant`). Its beaches look at the water in 289 columns around each one; with the mod's own table for that (`buildLodShorelineCache`) near Paris is there after 8-11 s once the maps are on disk, before it was not after 257 s. The first visit takes as long as the maps need to download (115 s in one run). Works on scale 1; far away (step 8 and up) there are no houses.
+- **Carvers that spare the soil** (Lithosphere, 1.21.x): theirs may not dig through grass and dirt, ours did, so trees were missing (`SeedTerrain.spares`).
+- **Biomes on a grid of 4** (Lithosphere, all up to 26.2): real chunks ask the climate through caches of 4x4 blocks, the direct way does not. `RandomState.sampler()` does it like the chunks.
+- If a generator cannot be worked out at all, only explored land is shown (`SeedHorizon.own`).
+
 How plants of mods get into the preview (`Flora`):
 - Every feature that is not plainly small is tried (`trials`). Once it has set something solid above the ground it counts as a tree, after 48 tries with nothing but grass it no longer runs.
 - Features get a stand-in world (`Stage`) and stand-in chunks (`Slate`). `ServerChunkCacheMixin` keeps them from loading real ones.
@@ -85,7 +107,10 @@ Share of tree blocks (trunks and leaves) that are the very same as in the game, 
 | Wilder Wild | - | 97.1 | 91.2 | 78-100 | - |
 | Clifftree | 96.3 | 97.4 | 88.8 | - | - |
 | Geophilic | - | 99.4 | - | - | - |
-| Lithosphere | - | 96.8 | - | - | - |
+| Lithosphere | - | 96.8 | 94 | 98-100 | 99-100 |
+| Big Globe | - | 94 | - | - | - |
+| FreeTerraForged | - | - | - | - | 97-100 |
+| Terrain Diffusion | - | - | - | 100 | 99-100 |
 | Continents, Terrain Slabs | - | 100 | - | - | - |
 | Nullscape | - | 99.7 | - | - | - |
 | Ecologics | - | 99.9 | - | - | - |
@@ -99,7 +124,7 @@ Share of tree blocks (trunks and leaves) that are the very same as in the game, 
 On 26.3 also 95-99 %: Endercon, Stellarity Lite, Higher Heights, Moderner Beta (default world), Nyctophobia, Spooky Trees, Tellus (normal world), Towns and Towers. Nether mods load fine; distant land is not shown there.
 
 Known limits:
-- Big Globe has its own generator: ground partly right, no trees, slow (1.21.11). On 26.3 it needs a newer Fabric API and does not start by itself.
+- Big Globe: 26.3 needs a newer Fabric API than the one our tests use. On 1.21.11 (5.3.2) the ground is right in most places, but there are no trees. On 26.2 (6.5.2) no world opened in the test ("Missing registry"); not checked without our mod.
 - Larion shifts lookups across chunk borders, where the game rounds differently per chunk: ground up to a block off, and trees with it.
 - WWOO rebuilds its rock afterwards; about 900 ms a chunk.
 - BetterEnd: refining far tiles with real trees and buildings takes seconds each, in the background. On 26.2 near tiles take 2-3 s each as well.
@@ -111,7 +136,7 @@ Ground rules of mods may ask the chunk for its slope (Nature's Spirit, Lithostit
 ## Open
 1. Oh The Biomes We've Gone on 1.21.1: one grove (palisade_grove) is mostly wrong.
 2. Larion: rounding per chunk of shifted lookups.
-3. Big Globe: trees of its own scripts.
+3. Big Globe: trees on 1.21.11, any world on 26.2.
 4. 26.2: distant land takes about twice as long as on 26.3, no land behind portals with a shader pack.
 
 ## License

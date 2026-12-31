@@ -11,6 +11,11 @@ public final class DensityVolume {
 	private double[][] known = {};
 	private DensityVolume flat, corners;
 	private Point point;
+	/** Whether this is for land close by, where every block counts. */
+	boolean fine;
+	/** What Eroded asked for last. */
+	float[] square;
+	int squareX, squareZ;
 
 	public DensityVolume(int nx, int ny, int nz, int x, int y, int z, int sx, int sy, int sz) {
 		this.nx = nx;
@@ -22,6 +27,7 @@ public final class DensityVolume {
 		this.sx = sx;
 		this.sy = sy;
 		this.sz = sz;
+		fine = sx <= 4 && sz <= 4 && nx > 4 && nz > 4 && nx * sx >= 16 && nz * sz >= 16;
 	}
 
 	public int indexUnchecked(int ix, int iy, int iz) { return (iz * nx + ix) * ny + iy; }
@@ -67,7 +73,9 @@ public final class DensityVolume {
 		if (flat != null) return flat;
 		if (ny == 1 && y == 0 && (sx & 3) == 0 && (sz & 3) == 0 && (x & 3) == 0 && (z & 3) == 0) return flat = this;
 		int fx = sx < 4 ? 4 : sx, fz = sz < 4 ? 4 : sz;
-		return flat = new DensityVolume(sx < 4 ? (x + (nx - 1) * sx >> 2) - (x >> 2) + 2 : nx, 1, sz < 4 ? (z + (nz - 1) * sz >> 2) - (z >> 2) + 2 : nz, x & ~3, 0, z & ~3, fx, 1, fz);
+		flat = new DensityVolume(sx < 4 ? (x + (nx - 1) * sx >> 2) - (x >> 2) + 2 : nx, 1, sz < 4 ? (z + (nz - 1) * sz >> 2) - (z >> 2) + 2 : nz, x & ~3, 0, z & ~3, fx, 1, fz);
+		flat.fine = fine;
+		return flat;
 	}
 
 	double get(Cached c, Point p) {
@@ -94,6 +102,7 @@ public final class DensityVolume {
 				if (g == null) {
 					int cx = Math.floorDiv(x, w), cy = Math.floorDiv(y, h), cz = Math.floorDiv(z, w);
 					corners = g = sx > w || sz > w || sy > h ? null : new DensityVolume(Math.floorDiv(x + (nx - 1) * sx, w) - cx + 2, Math.floorDiv(y + (ny - 1) * sy, h) - cy + 2, Math.floorDiv(z + (nz - 1) * sz, w) - cz + 2, cx * w, cy * h, cz * w, w, h, w);
+					if (g != null) g.fine = fine;
 					// The same squares of 4 blocks: share what is known about them.
 					if (g != null && w == 4 && sx < 4 && sz < 4) g.flat = flat();
 				}

@@ -31,6 +31,7 @@ final class Check {
 			int real = 0, same = 0, near = 0, realLogs = 0, sameLogs = 0;
 			var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
 			var biomes = new java.util.TreeSet<String>();
+			var holes = new java.util.TreeMap<String, Integer>();
 			for (int z = 0; z < 64; z++) for (int x = 0; x < 64; x++) {
 				int wx = at[0] * 16 + x, wz = at[1] * 16 + z;
 				var c = l.getChunk(wx >> 4, wz >> 4);
@@ -39,6 +40,15 @@ final class Check {
 				int real0 = c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx & 15, wz & 15);
 				while (real0 > l.getMinBuildHeight() && (c.getBlockState(pos.set(wx, real0, wz)).is(net.minecraft.tags.BlockTags.LOGS) || c.getBlockState(pos).is(net.minecraft.tags.BlockTags.LEAVES) || c.getBlockState(pos).getCollisionShape(l, pos).isEmpty())) real0--;
 				off[Math.min(3, Math.abs(real0 + 1 - h[z * 64 + x]))]++;
+				if (System.getProperty("probe.holes") != null && real0 + 1 != h[z * 64 + x]) holes.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.getBlockState(pos.set(wx, real0, wz)).getBlock()).getPath() + (real0 + 1 > h[z * 64 + x] ? " higher" : " lower") + (Math.abs(real0 + 1 - h[z * 64 + x]) > 6 ? " much" : ""), 1, Integer::sum);
+				if (System.getProperty("probe.holes") != null && real0 + 1 != h[z * 64 + x] && (x * 7 + z * 13) % 61 == 0) {
+					var base = l.getChunkSource().getGenerator().getBaseColumn(wx, wz, l, l.getChunkSource().randomState());
+					var show = new StringBuilder("PROBE hole " + wx + " " + wz + " real " + (real0 + 1) + " ours " + h[z * 64 + x] + " wg " + c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, wx & 15, wz & 15) + " base/real down from " + (real0 + 12) + ": ");
+					for (int y = real0 + 12; y > real0 - 16; y--) show.append(base.getBlock(y).isAir() ? '.' : base.getBlock(y).getFluidState().isEmpty() ? '#' : '~');
+					show.append(' ');
+					for (int y = real0 + 12; y > real0 - 16; y--) { var b = c.getBlockState(pos.set(wx, y, wz)); show.append(b.isAir() ? '.' : !b.getFluidState().isEmpty() ? '~' : b.is(net.minecraft.world.level.block.Blocks.CAVE_AIR) ? ',' : '#'); }
+					System.out.println(show);
+				}
 				for (int y = top; y > top - 40 && y > l.getMinBuildHeight(); y--) {
 					var s = c.getBlockState(pos.set(wx, y, wz));
 					boolean log = s.is(net.minecraft.tags.BlockTags.LOGS);
@@ -54,6 +64,34 @@ final class Check {
 			if (System.getProperty("probe.dump") != null) try {
 				java.nio.file.Files.writeString(java.nio.file.Path.of(System.getProperty("probe.dump") + "." + at[0] + ".txt"), dump);
 			} catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+			if (!holes.isEmpty()) System.out.println("PROBE holes " + holes);
+			if (System.getProperty("probe.holes") != null) {
+				var a = new java.util.TreeMap<String, Integer>();
+				var b = new java.util.TreeMap<String, Integer>();
+				var d = new java.util.TreeMap<String, Integer>();
+				for (var line : dump.toString().split("\n")) if (!line.isEmpty()) a.merge(line.substring(line.lastIndexOf(' ') + 1), 1, Integer::sum);
+				for (var n : ours.values()) b.merge(n, 1, Integer::sum);
+				for (int x = 0; x < 64; x += 4) for (int z = 0; z < 64; z += 4) for (int y = -60; y < 320; y += 20) d.merge((y < 50 ? "low " : y < 160 ? "mid " : "high ") + l.getBiome(pos.set(at[0] * 16 + x, y, at[1] * 16 + z)).unwrapKey().get().location().getPath(), 1, Integer::sum);
+				if (d.size() > 1) {
+					var letters = new java.util.LinkedHashMap<String, Character>();
+					java.util.function.Function<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>, Character> letter = q -> letters.computeIfAbsent(q.unwrapKey().get().location().getPath(), n -> (char) ('A' + letters.size()));
+					var gen = l.getChunkSource().getGenerator().getBiomeSource();
+					var sampler = l.getChunkSource().randomState().sampler();
+					for (int z = 0; z < 16; z++) {
+						var row = new StringBuilder("PROBE map ");
+						for (int way = 0; way < 3; way++) {
+							for (int x = 0; x < 16; x++) {
+								int qx = at[0] * 4 + x, qz = at[1] * 4 + z;
+								row.append(letter.apply(way == 0 ? l.getChunk(qx >> 2, qz >> 2).getNoiseBiome(qx, 30, qz) : way == 1 ? gen.getNoiseBiome(qx, 30, qz, sampler) : l.getBiome(pos.set(qx * 4, 120, qz * 4))));
+							}
+							row.append("  ");
+						}
+						System.out.println(row);
+					}
+					System.out.println("PROBE map " + letters);
+				}
+				System.out.println("PROBE kinds at " + at[0] * 16 + " " + at[1] * 16 + " real " + a + " ours " + b + " biomes " + d);
+			}
 			System.out.printf("PROBE trees %s: real %d blocks, ours %d, common share of both %.0f%%, identical %.0f%%, one block off %.0f%%, trunks identical %.0f%%; ground off by 0/1/2/3+: %s; %.1f ms for 4x4 chunks cold, %.1f ms for 16x16%n", biomes, real, v.size(), 100.0 * same / Math.max(1, real + v.size() - same), 100.0 * same / Math.max(1, real), 100.0 * near / Math.max(1, real), 100.0 * sameLogs / Math.max(1, realLogs), java.util.Arrays.toString(off), (t1 - t0) / 1e6, (t2 - t1) / 1e6);
 		}
 	}
@@ -205,6 +243,7 @@ final class Check {
 		int spots = Integer.getInteger("probe.starts", 40);
 		long game = 0;
 		for (int step : steps) {
+			if (System.getProperty("probe.stacks") != null) { sayStacks(); STACKS.clear(); System.out.println("PROBE now step " + step); }
 			int n = 0, land = 0, off = 0, top = 0, voids = 0, water = 0;
 			double sum = 0, bias = 0;
 			long time = 0;
@@ -217,7 +256,9 @@ final class Check {
 				game += System.nanoTime() - a;
 				int size = 64 * step, x0 = Math.floorDiv(cx * 16, size) * size, z0 = Math.floorDiv(cz * 16, size) * size;
 				a = System.nanoTime();
+				var watch = System.getProperty("probe.stacks") != null ? stacks(Thread.currentThread()) : null;
 				var d = t.tile(x0, z0, step, false);
+				if (watch != null) watch.interrupt();
 				time += System.nanoTime() - a;
 				int half = step < 4 ? step / 2 : step / 2 & ~3;
 				for (int z = 0; z < 64; z++) for (int x = 0; x < 64; x++) {
@@ -255,10 +296,45 @@ final class Check {
 			out.append(String.format("PROBE terrain %s step %d: height off by %.2f (bias %.1f), %.1f%% more than 4 blocks; %.1f%% only one has ground; %.1f%% water wrong; %.1f%% same block; %.1f ms a tile%n", dim, step, sum / Math.max(1, land), bias / Math.max(1, land), 100.0 * off / Math.max(1, n), 100.0 * voids / Math.max(1, n), 100.0 * water / Math.max(1, n), 100.0 * top / Math.max(1, land), time / 1e6 / spots));
 		}
 		System.out.print(out);
+		sayStacks();
 		System.out.printf("PROBE terrain %s the game takes %.0f ms for a chunk%n", dim, game / 1e6 / spots);
 		System.out.println("PROBE terrain " + dim + " near wrong " + most(wrong) + "; far wrong " + most(far));
 		System.out.println("PROBE terrain " + dim + " biomes: " + t.biomesWrong(4000));
 	}
 
 	private static String most(Map<String, Integer> m) { return m.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(6).toList().toString(); }
+
+	static final java.util.Map<String, Integer> STACKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Notes where a thread is until interrupted. */
+	private static Thread stacks(Thread of) {
+		var w = new Thread(() -> {
+			while (true) try {
+				Thread.sleep(5);
+				var b = new StringBuilder();
+				String last = "";
+				for (var e : of.getStackTrace()) if (e.getClassName().startsWith("dev.seedhorizon") || e.getClassName().contains("terraforged")) {
+					String n = e.getClassName().substring(e.getClassName().lastIndexOf('.') + 1) + "." + e.getMethodName() + ":" + e.getLineNumber();
+					if (!n.equals(last)) b.append(last = n).append(" < ");
+				}
+				STACKS.merge(b.toString(), 1, Integer::sum);
+			} catch (InterruptedException e) {
+				return;
+			}
+		});
+		w.setDaemon(true);
+		w.start();
+		return w;
+	}
+
+	static void sayStacks() {
+		var parts = new java.util.HashMap<String, Integer>();
+		int all = 0;
+		for (var e : STACKS.entrySet()) {
+			all += e.getValue();
+			for (String p : new java.util.HashSet<>(java.util.List.of(e.getKey().split(" < ")))) parts.merge(p, e.getValue(), Integer::sum);
+		}
+		int n = all;
+		parts.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(45).forEach(e -> System.out.println("PROBE stack " + 100 * e.getValue() / Math.max(1, n) + "% " + e.getKey()));
+	}
 }

@@ -1,0 +1,20 @@
+// The plugin for Paper, Folia and Spigot. ../seedhorizon/gradlew -p ../seedhorizon-server build -Pmod_version=…
+plugins { id "java" }
+
+version = project.findProperty("mod_version") ?: "dev"
+base { archivesName = "BigAhhhChunks-Server" }
+
+repositories {
+	maven { url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots/" }
+	mavenCentral()
+}
+
+// The oldest one supported. What is used of it has not changed since.
+dependencies { compileOnly "org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT" }
+
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = "UTF-8" }
+processResources {
+	inputs.property "version", version
+	filesMatching("plugin.yml") { expand version: project.version }
+}
+jar { from("..") { include "COPYING", "COPYING.LESSER" } }

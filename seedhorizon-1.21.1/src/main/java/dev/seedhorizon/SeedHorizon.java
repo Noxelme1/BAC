@@ -1,5 +1,6 @@
 package dev.seedhorizon;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.seedhorizon.compat.IrisCompat;
@@ -34,6 +35,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -77,6 +79,20 @@ public final class SeedHorizon {
 		Journal.init();
 		var bus = NeoForge.EVENT_BUS;
 		bus.addListener((ChunkEvent.Load e) -> { if (e.getLevel() instanceof ClientLevel l && e.getChunk() instanceof LevelChunk c) loaded(l, c); });
+		bus.addListener((RenderLevelStageEvent e) -> {
+			if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || !active() || explored == null || explored.beams.size() == 0) return;
+			var cam = e.getCamera().getPosition();
+			var to = Minecraft.getInstance().renderBuffers().bufferSource();
+			to.endBatch();
+			// The game would let them vanish in the fog of its own render distance.
+			float start = RenderSystem.getShaderFogStart(), end = RenderSystem.getShaderFogEnd();
+			RenderSystem.setShaderFogStart((float) lods.range);
+			RenderSystem.setShaderFogEnd((float) lods.range * 1.2f);
+			explored.beams.draw(level, cam, lods.range, LodRenderer.globe(cam), to);
+			to.endBatch();
+			RenderSystem.setShaderFogStart(start);
+			RenderSystem.setShaderFogEnd(end);
+		});
 		bus.addListener((ChunkEvent.Unload e) -> { if (e.getLevel() instanceof ClientLevel l && e.getChunk() instanceof LevelChunk c) unloaded(l, c); });
 		bus.addListener((ClientTickEvent.Post e) -> {
 			var mc = Minecraft.getInstance();
@@ -85,6 +101,7 @@ public final class SeedHorizon {
 			crack();
 			findSeed();
 			if (mc.level != null && mc.level.getGameTime() % 1200 == 0 && explored != null) saveAsync(explored);
+			if (explored != null && level != null && mc.player != null && tick % 100 == 50) explored.beams.look(level, mc.player.blockPosition(), mc.options.getEffectiveRenderDistance());
 		});
 		bus.addListener((LevelEvent.Load e) -> { if (e.getLevel() instanceof ServerLevel l) opened(l); });
 		bus.addListener((ServerStoppedEvent e) -> {
@@ -121,7 +138,8 @@ public final class SeedHorizon {
 				if (!remote) ServerSeed.say("own_world");
 				else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 				return 1;
-			}))).then(Commands.literal("log").executes(c -> report(null)).then(Commands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note"))))));
+			}))).then(Commands.literal("import").executes(c -> Import.start(null)).then(Commands.argument("folder", StringArgumentType.greedyString()).executes(c -> Import.start(StringArgumentType.getString(c, "folder")))))
+				.then(Commands.literal("log").executes(c -> report(null)).then(Commands.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note"))))));
 			e.getDispatcher().register(Commands.literal("flyspeed").executes(c -> {
 				tell(Component.translatable("seedhorizon.flyspeed.now", times(Minecraft.getInstance().player.getAbilities().getFlyingSpeed() / USUAL)));
 				return 1;
@@ -273,12 +291,16 @@ public final class SeedHorizon {
 		TO_CAPTURE.putAndMoveToLast(chunk.getPos().toLong(), tick + 20);
 	}
 
+	/** The game lights only a few chunks at a time when many arrive at once. Until then every cave looks as bright as day. */
+	private static boolean lit(LevelChunk chunk) { return level.getLightEngine().lightOnInSection(net.minecraft.core.SectionPos.of(chunk.getPos(), 0)); }
+
 	private static void unloaded(ClientLevel l, LevelChunk chunk) {
 		if (l != level || lods == null) return;
+		explored.beams.look(chunk, true);
 		long k = chunk.getPos().toLong();
 		int at = CAPTURED.remove(k);
 		// Whoever stayed for a while may have changed something.
-		if (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024) capture(chunk);
+		if (lit(chunk) && (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024)) capture(chunk);
 		TO_CAPTURE.remove(k);
 	}
 
@@ -292,10 +314,22 @@ public final class SeedHorizon {
 			TO_CAPTURE.removeFirstInt();
 			var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos));
 			if (chunk == null) continue;
+			if (!lit(chunk)) {
+				TO_CAPTURE.putAndMoveToLast(pos, tick + 10);
+				continue;
+			}
 			CAPTURED.put(pos, tick);
 			capture(chunk);
 		}
 	}
+
+	/** Any thread: a chunk was put into explored() by somebody else. */
+	static void arrived(int cx, int cz) { DONE.add(ChunkPos.asLong(cx, cz)); }
+
+	static Explored explored() { return explored; }
+
+	/** Whether what the player sees is kept. */
+	static boolean saves() { return Config.INSTANCE.saveExplored; }
 
 	private static void capture(LevelChunk chunk) {
 		Looks.ensure();
@@ -433,9 +467,19 @@ public final class SeedHorizon {
 		if (l != null && !l.dimensionType().hasCeiling()) open(server, serverLevel, l.dimension());
 	}
 
+	/** Null if a mod makes land in a way nobody knows here. Better no distance than no game. */
+	private static SeedTerrain own(ServerLevel l) {
+		try {
+			return new SeedTerrain(l);
+		} catch (RuntimeException | LinkageError e) {
+			LOG.warn("Cannot work out the land of this world, only what was explored is shown", e);
+			return null;
+		}
+	}
+
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
-		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
+		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : own(serverLevel);
 		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
 	}
 

@@ -150,7 +150,7 @@ final class Rivers implements AutoCloseable {
 	}
 
 	private void save() {
-		boolean write = Config.INSTANCE.saveExplored;
+		boolean write = SeedHorizon.saves();
 		// The land first: whoever is on the list is not looked at again.
 		chunks.save(write);
 		if (!write || areas == 0) return;

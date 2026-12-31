@@ -101,6 +101,8 @@ public final class SeedTerrain {
 	private final ThreadLocal<Long2ObjectLinkedOpenHashMap<Skin>> skins = ThreadLocal.withInitial(Long2ObjectLinkedOpenHashMap::new), farSkins = ThreadLocal.withInitial(Long2ObjectLinkedOpenHashMap::new);
 	/** Whether there are carved caves at all, and whether they are the same everywhere. */
 	private final boolean digs, sameCarvers;
+	/** Whether some of them spare the soil. */
+	private final boolean sparing;
 
 	public SeedTerrain(ServerLevel level) { this(Rules.of(level)); }
 
@@ -128,7 +130,7 @@ public final class SeedTerrain {
 			filler = null;
 			boolean lava = false;
 			var kinds = new java.util.HashSet<Object>();
-			distant = Distant.of(gen);
+			distant = Distant.of(gen, seed);
 			for (int k = 0; k < (distant == null ? 32 : 0); k++) {
 				var c = gen.getBaseColumn((int) (k / 8 * 6000 + k * 0x9E3779B1L % 500), (int) (k * 0x85EBCA77L % 500), level, random);
 				boolean top = false;
@@ -170,6 +172,7 @@ public final class SeedTerrain {
 		}
 		digs = density != null && dug.stream().anyMatch(l -> !l.isEmpty());
 		sameCarvers = dug.size() == 1;
+		sparing = dug.stream().flatMap(java.util.List::stream).anyMatch(SeedTerrain::spares);
 		near = new Flora(level, gen, new Flora.Ground() {
 			@Override public Flora.Area area(int x, int z) { return SeedTerrain.this.area(x, z, true); }
 			@Override public Set<Holder<Biome>> all(int cx, int cz) { return SeedTerrain.this.all(cx, cz); }
@@ -179,7 +182,7 @@ public final class SeedTerrain {
 				hollows.thin(600);
 				return hollows.get(cx, cz);
 			}
-			@Override public BlockState rock() { return filler; }
+			@Override public BlockState rock() { return filler == null ? Blocks.STONE.defaultBlockState() : filler; }
 		}, sea, hasWater);
 		far = new Flora(level, gen, new Flora.Ground() {
 			@Override public Flora.Area area(int x, int z) { return SeedTerrain.this.area(x, z, false); }
@@ -346,6 +349,7 @@ public final class SeedTerrain {
 		short[] pond = null;
 		int bottom = Math.max(minY + 1, low - 64);
 		var carved = low > high ? null : carved(x0, z0, n, bottom, Math.min(minY + height - 8, high + 24));
+		var deep = carved == null || !sparing ? null : carved(x0, z0, n, bottom, Math.min(minY + height - 8, high + 24), true);
 		carvings.thin(150);
 		carvings.put(x0 >> 6, z0 >> 6, new Carving(low > high ? minY + 1 : bottom, carved));
 		java.util.Arrays.fill(uncut, NONE);
@@ -396,7 +400,10 @@ public final class SeedTerrain {
 							if (fill == Caves.WATER && whole[column] >= sea) pond = pond(pond, column, y0 + k + 1);
 							if (fill != Caves.ROCK) continue;
 						}
-						if (uncut[column] == NONE) uncut[column] = (short) (y0 + k + 1);
+						if (uncut[column] == NONE) {
+							uncut[column] = (short) (y0 + k + 1);
+							for (int j = 0, i = ((y0 + k - minY) * n + pz + z) * n + px + x; deep != null && j < SOIL && i >= 0; j++, i -= n * n) carved.set(i, carved.get(i) && deep.get(i));
+						}
 						if (carved == null || !carved.get(((y0 + k - minY) * n + pz + z) * n + px + x)) break;
 						int fill = wall ? wells.at(x0 + px + x, y0 + k, z0 + pz + z, 0) : Caves.AIR;
 						if (fill == Caves.WATER && whole[column] >= sea) pond = pond(pond, column, y0 + k + 1);
@@ -464,7 +471,16 @@ public final class SeedTerrain {
 	}
 
 	/** Blocks of a square of chunks that caves and canyons of the older kind take away, dug by the game's own code, by height above minY, z and x; null for none. */
-	private java.util.BitSet carved(int x0, int z0, int n, int low, int high) {
+	private java.util.BitSet carved(int x0, int z0, int n, int low, int high) { return carved(x0, z0, n, low, high, false); }
+
+	/** How deep grass and dirt or sand lie on the rock, most of the time. */
+	private static final int SOIL = 4;
+
+	/** Up to 26.2 a mod may forbid them to dig through the soil. */
+	private static boolean spares(Object carver) { return false; }
+
+	/** @param all only those that dig through everything */
+	private java.util.BitSet carved(int x0, int z0, int n, int low, int high, boolean all) {
 		if (!digs) return null;
 		var digger = new Digger(x0, z0, n, minY, low, high);
 		var context = VerticalAnchor.Context.from(gen, level);
@@ -486,7 +502,7 @@ public final class SeedTerrain {
 				i++;
 				if (i < MOST_CARVERS) dice.setSeed(x * a[i] ^ z * b[i] ^ seed + i);
 				else dice.setLargeFeatureSeed(seed + i, x, z);
-				if (!c.isStartChunk(dice)) continue;
+				if (!c.isStartChunk(dice) || all && spares(c)) continue;
 				var from = new ChunkPos(x, z);
 				if (c instanceof CaveWorldCarver cave) {
 					digger.caves(cave, r -> cave.y().sample(r, context), dice, from);
@@ -504,7 +520,7 @@ public final class SeedTerrain {
 				}
 			}
 		}
-		return digger.any ? java.util.BitSet.valueOf(digger.bits) : null;
+		return digger.any || all ? java.util.BitSet.valueOf(digger.bits) : null;
 	}
 
 	private static final int MOST_CARVERS = 8;

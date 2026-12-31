@@ -176,7 +176,7 @@ public final class Veil {
 
 	/** Whether it is time for another look. */
 	public static boolean wants() {
-		if (off || frozen || SeedHorizon.shadersActive() && !packs() || !SeedHorizon.active() || System.nanoTime() - last < PAUSE) return false;
+		if (off || frozen || Config.INSTANCE.planet() < 0 || SeedHorizon.shadersActive() && !packs() || !SeedHorizon.active() || System.nanoTime() - last < PAUSE) return false;
 		for (var s : ring) if (s == null || !s.busy) return true;
 		return false;
 	}

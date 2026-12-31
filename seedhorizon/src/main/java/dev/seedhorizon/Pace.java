@@ -71,7 +71,7 @@ public final class Pace {
 		// The slider ends at 260, which means without a limit.
 		if (limit >= 260) limit = 1e9;
 		if (mc.options.enableVsync().get()) limit = Math.min(limit, shown);
-		finer = finer(finer, fps, Math.max(SMOOTH, shown), limit, settled && roomy && scale == 1 && now >= enoughUntil, Config.INSTANCE.pixels);
+		finer = finer(finer, fps, Math.max(SMOOTH, shown), limit, settled && roomy && scale == 1 && now >= enoughUntil, Config.INSTANCE.thrifty ? Config.INSTANCE.pixels / LodManager.SEEN : Config.INSTANCE.pixels);
 		// It was one step too much here. Trying again and again would make the land go to and fro.
 		if (finer < was) enoughUntil = now + 60_000_000_000L;
 	}

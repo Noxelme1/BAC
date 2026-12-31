@@ -53,9 +53,12 @@ public class Probe implements ClientModInitializer {
 			mc.options.pauseOnLostFocus = false;
 			mc.options.onboardAccessibility = false;
 			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			if (Boolean.getBoolean("probe.caves")) Config.INSTANCE.caves = true;
 			Config.INSTANCE.distance = Integer.getInteger("probe.distance", 512);
 			Config.INSTANCE.overlay = Boolean.getBoolean("probe.overlay");
 			if (Boolean.getBoolean("probe.flat")) Config.INSTANCE.curvature = Config.Curvature.OFF;
+			if (System.getProperty("probe.bend") != null) Config.INSTANCE.bend(Integer.getInteger("probe.bend"));
+			if (System.getProperty("probe.fov") != null) mc.options.fov().set(Integer.getInteger("probe.fov"));
 		}
 		if (Boolean.getBoolean("probe.remote")) {
 			SeedHorizon.pretendRemote = true;
@@ -150,7 +153,15 @@ public class Probe implements ClientModInitializer {
 		if (ticks % 200 == 0 && mc.level != null) say("dark after " + ticks / 20 + " s: " + open(mc.player.blockPosition()) + " of 49 open; " + why(mc));
 		if (ticks % 200 == 0) say(SeedHorizon.lods() == null ? "no lods" : (System.currentTimeMillis() - since) / 1000 + " s " + SeedHorizon.lods().waiting());
 		var lods = SeedHorizon.lods();
-		boolean done = lods != null && ticks > 100 && lods.missing == 0 && lods.unfinished == 0;
+		boolean done = lods != null && ticks > (spot == 0 && System.getProperty("probe.run") != null ? 260 : 100) && lods.missing == 0 && lods.unfinished == 0;
+		// Things to look at, set up while the first spot is there.
+		if (spot == 0 && ticks == 110 && System.getProperty("probe.run") != null) {
+			var server = mc.getSingleplayerServer();
+			for (String c : System.getProperty("probe.run").split(";")) server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c));
+		}
+		// Land kept by another mod.
+		if (spot == 0 && ticks == 80 && System.getProperty("probe.import") != null) dev.seedhorizon.Import.start(System.getProperty("probe.import"));
+		if (dev.seedhorizon.Import.running()) return;
 		if (!done && ticks < WAIT * 20) return;
 		if (done && ticks < Integer.getInteger("probe.least", 200)) return;
 		say("spot " + SPOTS[spot] + ": " + SeedHorizon.status() + ", " + mc.getFps() + " fps, filled after " + SeedHorizon.filledAfter + " s, ready after " + SeedHorizon.readyAfter + " s, chunks " + mc.level.getChunkSource().getLoadedChunksCount());

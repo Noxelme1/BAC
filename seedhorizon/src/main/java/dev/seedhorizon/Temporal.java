@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -53,11 +54,35 @@ public final class Temporal {
 		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
 		.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_COLOR))
 		.build();
+	private static final RenderPipeline SHADE = RenderPipeline.builder()
+		.withLocation(SeedHorizon.id("pipeline/temporal_shade"))
+		.withVertexShader(SeedHorizon.id("core/depth"))
+		.withFragmentShader(SeedHorizon.id("core/temporal_shade"))
+		.withBindGroupLayout(BindGroupLayout.builder().withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("BeforeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+			.withUniform("Moved", UniformType.UNIFORM_BUFFER).build())
+		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+		.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
+		.build();
+	private static final RenderPipeline SHOW_SHADED = RenderPipeline.builder()
+		.withLocation(SeedHorizon.id("pipeline/temporal_show_shaded"))
+		.withVertexShader(SeedHorizon.id("core/depth"))
+		.withFragmentShader(SeedHorizon.id("core/temporal_show"))
+		.withShaderDefine("SHARP", .12F)
+		.withShaderDefine("SHADED")
+		.withBindGroupLayout(BindGroupLayout.builder().withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("ShadeSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+			.withUniform("Moved", UniformType.UNIFORM_BUFFER).build())
+		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+		.withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_COLOR))
+		.build();
 
-	private static final GpuTexture[] kept = new GpuTexture[2];
-	private static final GpuTextureView[] keptView = new GpuTextureView[2];
+	/** Two pictures, and two of the soft shadows, if there are any. */
+	private static final GpuTexture[] kept = new GpuTexture[4];
+	private static final GpuTextureView[] keptView = new GpuTextureView[4];
 	private static MappableRingBuffer moved;
-	private static int frame, newest;
+	private static int frame, newest, turn;
+	/** How much a pixel is at a distance of one block. */
+	private static float perPixel, dark, haze;
+	private static final float DARKEST = .8F;
 	/** Whether this picture was moved, and whether there is one before it. */
 	private static boolean shifted, known;
 	private static float x, y;
@@ -74,7 +99,7 @@ public final class Temporal {
 	public static void shift(Matrix4f projection, CameraRenderState camera) {
 		if (FarView.drawing) return;
 		shifted = false;
-		if (Config.INSTANCE.smooth != Config.Smoothing.TEMPORAL || SeedHorizon.shadersActive() || camera.isPanoramicMode) {
+		if (!Config.INSTANCE.smooth.overTime() || SeedHorizon.shadersActive() || camera.isPanoramicMode) {
 			if (kept[0] != null) forget();
 			return;
 		}
@@ -84,6 +109,10 @@ public final class Temporal {
 		posBefore = pos;
 		now.set(projection).mul(new Matrix4d(camera.viewRotationMatrix));
 		pos = camera.pos;
+		dark = camera.fogType == FogType.NONE ? DARKEST : 0;
+		// As in the Nether.
+		haze = camera.fogData.environmentalEnd < 400 ? camera.fogData.environmentalEnd : Float.MAX_VALUE;
+		perPixel = 2 / (Math.abs(projection.m11()) * main.height);
 		frame = frame % PLACES + 1;
 		x = (part(frame, 2) - .5F) * 2 / main.width;
 		y = (part(frame, 3) - .5F) * 2 / main.height;
@@ -105,16 +134,17 @@ public final class Temporal {
 		var mc = Minecraft.getInstance();
 		var main = mc.gameRenderer.mainRenderTarget();
 		var device = RenderSystem.getDevice();
-		if (kept[0] == null || kept[0].getWidth(0) != main.width || kept[0].getHeight(0) != main.height) {
+		boolean shaded = Config.INSTANCE.smooth == Config.Smoothing.SHADED;
+		if (kept[0] == null || shaded != (kept[2] != null) || kept[0].getWidth(0) != main.width || kept[0].getHeight(0) != main.height) {
 			forget();
-			for (int i = 0; i < 2; i++) {
+			for (int i = 0; i < (shaded ? 4 : 2); i++) {
 				kept[i] = device.createTexture("SeedHorizon temporal", GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, FORMAT, main.width, main.height, 1, 1);
 				keptView[i] = device.createTextureView(kept[i]);
 			}
 		}
 		if (level != mc.level) known = false;
 		level = mc.level;
-		if (moved == null) moved = new MappableRingBuffer(() -> "SeedHorizon temporal", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 80);
+		if (moved == null) moved = new MappableRingBuffer(() -> "SeedHorizon temporal", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, 96);
 		moved.rotate();
 		// From a place in this picture to the same land in the one before.
 		var back = new Matrix4f(new Matrix4d(before).translate(pos.x - posBefore.x, pos.y - posBefore.y, pos.z - posBefore.z).mul(now.invert(new Matrix4d())));
@@ -125,6 +155,10 @@ public final class Temporal {
 			MemoryUtil.memPutFloat(to + 68, y);
 			MemoryUtil.memPutFloat(to + 72, known ? 1 : 0);
 			MemoryUtil.memPutFloat(to + 76, 0);
+			MemoryUtil.memPutFloat(to + 80, turn = (turn + 1) % 256);
+			MemoryUtil.memPutFloat(to + 84, Math.min(haze, reach(mc)));
+			MemoryUtil.memPutFloat(to + 88, perPixel);
+			MemoryUtil.memPutFloat(to + 92, dark);
 		}
 		int old = newest;
 		newest ^= 1;
@@ -141,17 +175,35 @@ public final class Temporal {
 			pass.setUniform("Moved", moved.currentBuffer());
 			pass.draw(3, 1, 0, 0);
 		}
+		if (shaded) try (var pass = encoder.createRenderPass(() -> "SeedHorizon temporal", KEPT, keptView[2 + newest], Optional.empty())) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(SHADE, pass.activeSubpass()));
+			pass.setUniform("DepthSampler", main.getDepthTextureView(), exact);
+			pass.setUniform("BeforeSampler", keptView[2 + old], cache.getClampToEdge(FilterMode.LINEAR));
+			pass.setUniform("Moved", moved.currentBuffer());
+			pass.draw(3, 1, 0, 0);
+		}
 		try (var pass = encoder.createRenderPass(() -> "SeedHorizon temporal", RenderPassLayouts.COLOR_ONLY, main.getColorTextureView(), Optional.empty())) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(SHOW, pass.activeSubpass()));
+			pass.setPipeline(RenderSystem.getCompiledPipeline(shaded ? SHOW_SHADED : SHOW, pass.activeSubpass()));
+			if (shaded) {
+				pass.setUniform("ShadeSampler", keptView[2 + newest], exact);
+				pass.setUniform("Moved", moved.currentBuffer());
+			}
 			pass.setUniform("InSampler", keptView[newest], exact);
 			pass.draw(3, 1, 0, 0);
 			if (timer != null) timer.accept(pass, 1);
 		}
 	}
 
+	/** Where fog or the end of what is shown hides the land. */
+	private static float reach(Minecraft mc) {
+		var lods = SeedHorizon.active() ? SeedHorizon.lods() : null;
+		if (lods == null) return mc.options.getEffectiveRenderDistance() * 16;
+		return Config.INSTANCE.fog == Config.Fog.OFF ? 1e9F : (float) lods.range;
+	}
+
 	private static void forget() {
 		known = false;
-		for (int i = 0; i < 2; i++) if (kept[i] != null) {
+		for (int i = 0; i < kept.length; i++) if (kept[i] != null) {
 			keptView[i].close();
 			kept[i].close();
 			kept[i] = null;

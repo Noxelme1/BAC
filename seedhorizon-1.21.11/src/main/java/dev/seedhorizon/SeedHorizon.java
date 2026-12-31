@@ -76,10 +76,19 @@ public final class SeedHorizon implements ClientModInitializer {
 			crack();
 			findSeed();
 			if (mc.level != null && mc.level.getGameTime() % 1200 == 0 && explored != null) saveAsync(explored);
+			if (explored != null && level != null && mc.player != null && tick % 100 == 50) explored.beams.look(level, mc.player.blockPosition(), mc.options.getEffectiveRenderDistance());
+			if (explored != null && tick % 20 == 0) {
+				var own = Replays.own();
+				Replays.look(folder(own), own == null ? null : own.overworld().getSeed());
+			}
 		});
+		Replays.listen();
 		WorldRenderEvents.BEFORE_ENTITIES.register(c -> {
-			if (camera != null) render(camera, view, projection);
+			var cam = camera;
 			camera = null;
+			if (cam == null) return;
+			render(cam, view, projection);
+			if (active() && explored != null) explored.beams.draw(level, cam.position(), lods.range, LodRenderer.globe(cam.position()), c.commandQueue());
 		});
 		ServerWorldEvents.LOAD.register((server, l) -> opened(l));
 		ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
@@ -111,7 +120,8 @@ public final class SeedHorizon implements ClientModInitializer {
 			if (!remote) ServerSeed.say("own_world");
 			else if (typed.isPresent()) ServerSeed.type(typed.getAsLong());
 			return 1;
-		}))).then(ClientCommandManager.literal("log").executes(c -> report(null)).then(ClientCommandManager.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
+		}))).then(ClientCommandManager.literal("import").executes(c -> Import.start(null)).then(ClientCommandManager.argument("folder", StringArgumentType.greedyString()).executes(c -> Import.start(StringArgumentType.getString(c, "folder")))))
+			.then(ClientCommandManager.literal("log").executes(c -> report(null)).then(ClientCommandManager.argument("note", StringArgumentType.greedyString()).executes(c -> report(StringArgumentType.getString(c, "note")))))); });
 	}
 
 	private static void tell(Component text) { Minecraft.getInstance().player.displayClientMessage(text, false); }
@@ -160,6 +170,7 @@ public final class SeedHorizon implements ClientModInitializer {
 		var state = new CameraRenderState(cam, view, projection, .05f, (float) LodRenderer.farPlane(most, cam.y));
 		var seen = LodRenderer.view(level, state);
 		lods.update(cam.x, cam.z, Math.min(most, LodRenderer.sightRange(seen)), seen);
+		Replays.complete(lods, () -> lods.update(cam.x, cam.z, Math.min(most, LodRenderer.sightRange(seen)), seen));
 		Pace.frame(!lods.busy() && lods.zoom() == 1, lods.roomy());
 		double since = (System.nanoTime() - entered) / 1e9;
 		if (filledAfter < 0 && lods.missing == 0) filledAfter = since;
@@ -253,12 +264,16 @@ public final class SeedHorizon implements ClientModInitializer {
 		TO_CAPTURE.putAndMoveToLast(chunk.getPos().toLong(), tick + 20);
 	}
 
+	/** The game lights only a few chunks at a time when many arrive at once. Until then every cave looks as bright as day. */
+	private static boolean lit(LevelChunk chunk) { return level.getLightEngine().lightOnInColumn(net.minecraft.core.SectionPos.getZeroNode(chunk.getPos().x, chunk.getPos().z)); }
+
 	private static void unloaded(ClientLevel l, LevelChunk chunk) {
 		if (l != level || lods == null) return;
+		explored.beams.look(chunk, true);
 		long k = chunk.getPos().toLong();
 		int at = CAPTURED.remove(k);
 		// Whoever stayed for a while may have changed something.
-		if (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024) capture(chunk);
+		if (lit(chunk) && (TO_CAPTURE.containsKey(k) && tick - TO_CAPTURE.get(k) > -15 || at != 0 && tick - at > 200 && WORKER.getQueue().size() < 1024)) capture(chunk);
 		TO_CAPTURE.remove(k);
 	}
 
@@ -272,10 +287,19 @@ public final class SeedHorizon implements ClientModInitializer {
 			TO_CAPTURE.removeFirstInt();
 			var chunk = level.getChunkSource().getChunkNow(ChunkPos.getX(pos), ChunkPos.getZ(pos));
 			if (chunk == null) continue;
+			if (!lit(chunk)) {
+				TO_CAPTURE.putAndMoveToLast(pos, tick + 10);
+				continue;
+			}
 			CAPTURED.put(pos, tick);
 			capture(chunk);
 		}
 	}
+
+	/** Any thread: a chunk was put into explored() by somebody else. */
+	static void arrived(int cx, int cz) { DONE.add(ChunkPos.asLong(cx, cz)); }
+
+	static Explored explored() { return explored; }
 
 	private static void capture(LevelChunk chunk) {
 		Looks.ensure();
@@ -309,7 +333,7 @@ public final class SeedHorizon implements ClientModInitializer {
 
 	private static void opened(ServerLevel l) {
 		var server = l.getServer();
-		if (server.isDedicatedServer() || !Config.INSTANCE.enabled) return;
+		if (server.isDedicatedServer() || Replays.is(server) || !Config.INSTANCE.enabled) return;
 		Warmup.stop();
 		Rules.forget();
 		var p = Start.of(server);
@@ -381,7 +405,7 @@ public final class SeedHorizon implements ClientModInitializer {
 		if (l == null) return;
 		l.close();
 		// First everything still waiting, then the files.
-		if (Config.INSTANCE.saveExplored) flush(e);
+		if (saves()) flush(e);
 		TO_CAPTURE.clear();
 		CAPTURED.clear();
 		DONE.clear();
@@ -393,7 +417,7 @@ public final class SeedHorizon implements ClientModInitializer {
 		level = l;
 		entered = System.nanoTime();
 		filledAfter = readyAfter = -1;
-		var server = pretendRemote ? null : Minecraft.getInstance().getSingleplayerServer();
+		var server = Replays.own();
 		remote = l != null && server == null;
 		if (l == null) ServerSeed.leave();
 		else ServerSeed.enter(remote && !l.dimensionType().hasCeiling() ? l : null, remote ? folder(null) : null);
@@ -416,11 +440,27 @@ public final class SeedHorizon implements ClientModInitializer {
 		if (l != null && !l.dimensionType().hasCeiling()) open(server, serverLevel, l.dimension());
 	}
 
+	/** Null if a mod makes land in a way nobody knows here. Better no distance than no game. */
+	private static SeedTerrain own(ServerLevel l) {
+		try {
+			return new SeedTerrain(l);
+		} catch (RuntimeException | LinkageError e) {
+			LOG.warn("Cannot work out the land of this world, only what was explored is shown", e);
+			return null;
+		}
+	}
+
 	private static void open(MinecraftServer server, ServerLevel serverLevel, ResourceKey<Level> dimension) {
 		explored = new Explored(directory(server, dimension));
-		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : new SeedTerrain(serverLevel);
-		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(directory(server, dimension), terrain.stamp()));
+		var terrain = Config.INSTANCE.visitedOnly ? null : serverLevel == null ? serverTerrain() : own(serverLevel);
+		lods = new LodManager(terrain, explored, terrain == null ? null : new TileCache(cache(server, dimension), terrain.stamp()));
 	}
+
+	/** The land of a recording is worked out by itself, and must not push out that of the real world. */
+	private static Path cache(MinecraftServer server, ResourceKey<Level> dimension) { return Replays.watching() ? directory(server, dimension).resolve("replay") : directory(server, dimension); }
+
+	/** Whether what the player sees is kept. */
+	static boolean saves() { return Config.INSTANCE.saveExplored && !Replays.watching(); }
 
 	private static Path directory(MinecraftServer server, ResourceKey<Level> dimension) { return folder(server).resolve(Explored.fileName(dimension.identifier().toString())); }
 
@@ -438,6 +478,7 @@ public final class SeedHorizon implements ClientModInitializer {
 	}
 
 	private static Path folder(MinecraftServer server) {
+		if (server == null && Replays.watching()) return Replays.folder();
 		var there = Minecraft.getInstance().getCurrentServer();
 		String world = server != null ? server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString() : there != null ? "server_" + there.ip : "unknown";
 		var folder = FabricLoader.getInstance().getGameDir().resolve("seedhorizon").resolve(Explored.fileName(world));
@@ -451,8 +492,8 @@ public final class SeedHorizon implements ClientModInitializer {
 
 	/** Also on while joining, or it would miss the first chunks. */
 	private static void crack() {
-		boolean own = !pretendRemote && Minecraft.getInstance().getSingleplayerServer() != null;
-		SeedCracker.run((remote || level == null && !own) && Config.INSTANCE.enabled && Config.INSTANCE.findSeed && ServerSeed.wanted(), level);
+		boolean own = Replays.own() != null;
+		SeedCracker.run((remote || level == null && !own) && !Replays.watching() && Config.INSTANCE.enabled && Config.INSTANCE.findSeed && ServerSeed.wanted(), level);
 	}
 
 	private static void findSeed() {
@@ -483,7 +524,7 @@ public final class SeedHorizon implements ClientModInitializer {
 		e.save();
 	}
 
-	private static void saveAsync(Explored e) { Thread.ofVirtual().start(() -> e.save(Config.INSTANCE.saveExplored)); }
+	private static void saveAsync(Explored e) { Thread.ofVirtual().start(() -> e.save(saves())); }
 
 	public static void settingsChanged() {
 		Config.INSTANCE.save();
@@ -498,7 +539,7 @@ public final class SeedHorizon implements ClientModInitializer {
 			madeFrom = sources(c);
 			builtWith = shapes(c);
 			// Another landscape altogether.
-			var server = pretendRemote ? null : Minecraft.getInstance().getSingleplayerServer();
+			var server = Replays.own();
 			if (level != null && lods != null) {
 				close();
 				entered = System.nanoTime();

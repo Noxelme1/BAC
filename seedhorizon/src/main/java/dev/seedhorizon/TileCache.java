@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Block;
  * and the one before is deleted. Thread safe.
  */
 final class TileCache implements AutoCloseable {
-	private static final int MAGIC = 0x53484C37;
+	private static final int MAGIC = 0x53484C38;
 	/** One view with exact blocks around takes about 100 MB. */
 	private static final long FULL = 512L << 20, SMALL = 128L << 20;
 	/** Below this much free space the files stay small. */
@@ -186,7 +186,7 @@ final class TileCache implements AutoCloseable {
 	/** Trees, caves and the way trees are placed can be switched. */
 	private static long key(int level, int tx, int tz) {
 		var c = Config.INSTANCE;
-		// Five bits for the level: there are 19, and with four the biggest tiles came back as small ones around the middle of the world.
+		// Five bits for the level: there are 22, and with four the biggest tiles came back as small ones around the middle of the world.
 		return (long) level << 58 | (long) ((c.trees ? 1 : 0) | (c.caves ? 2 : 0) | (c.fixedTrees ? 4 : 0) | (c.structures ? 8 : 0)) << 54 | (tx & 0x7FFFFFFL) << 27 | tz & 0x7FFFFFFL;
 	}
 

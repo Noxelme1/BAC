@@ -31,7 +31,7 @@ change('SettingsScreen.java', 'CycleButton')
 PER['SettingsScreen.java'] = [x for x in PER['SettingsScreen.java'] if 'setScreenAndShow' not in str(x[0])] + [('minecraft.setScreenAndShow(parent)', 'minecraft.setScreen(parent)')]
 change('compat/SodiumMenu.java', 'public final class', 'OptionFlag')
 PER['FixedRegion.java'] = []
-FILES += ['Rules.java', 'FlySpeed.java', 'Overlay.java']
+FILES += ['Rules.java', 'FlySpeed.java', 'Overlay.java', 'Import.java', 'Rocks.java', 'Sqlite.java', 'Unpack.java', 'Moulds.java', 'Beams.java', 'Replays.java']
 PER['Overlay.java'] = [('GuiGraphicsExtractor', 'GuiGraphics'), ('g.text(', 'g.drawString('), ('mc.debugEntries.isOverlayVisible()', 'mc.debugEntries.isOverlayVisible()')]
 PER['FlySpeed.java'] = [('ClientCommands', 'ClientCommandManager'), ('player.sendSystemMessage(text)', 'player.displayClientMessage(text, false)')]
 PER['Rules.java'] = [
@@ -173,3 +173,22 @@ r.PER['LodRenderer.java'] = PER['LodRenderer.java'] = [x for x in PER['LodRender
 """),
     ('\t\t\tdraw(Painter.Kind.WATER, WATER_DRAWS);\n', '\t\t\tdraw(Painter.Kind.WATER, WATER_DRAWS);\n\t\t\tdraw(Painter.Kind.WATER, FAR_WATER);\n'),
 ]
+
+# 0.11.0
+PER['Import.java'] = [('s.is(net.minecraft.tags.BlockTags.GRASS_BLOCKS)', 's.is(Blocks.GRASS_BLOCK)'), ('mc.player.sendSystemMessage(Component.translatable("seedhorizon.import." + what, with))', 'mc.player.displayClientMessage(Component.translatable("seedhorizon.import." + what, with), false)')]
+PER['Moulds.java'] = [('net.minecraft.client.renderer.state.level.CameraRenderState', 'net.minecraft.client.renderer.state.CameraRenderState'), ('import net.minecraft.client.resources.model.sprite.SpriteGetter;', 'import net.minecraft.client.resources.model.MaterialSet;'),
+	('import net.minecraft.client.resources.model.sprite.SpriteId;', 'import net.minecraft.client.resources.model.Material;'), (R(r'\bSpriteGetter\b'), 'MaterialSet'), (R(r'\bSpriteId\b'), 'Material'),
+	('\t\t@Override public VertexConsumer setUv3(float u, float v) { return this; }\n', ''),
+	('mc.getModelManager().getBlockStateModelSet().getParticleMaterial(s).sprite()', 'mc.getBlockRenderer().getBlockModelShaper().getParticleIcon(s)')]
+PER['Beams.java'] = [('here.x()', 'here.x'), ('here.z()', 'here.z')]
+
+# 0.11.0: Terrain Diffusion only draws land close by in full, see Diffused.
+PER['SeedTerrain.java'] += [
+	(R(r'n\.generatorSettings\(\)\.value\(\)\.noiseRouter\(\)\.depth\(\), density, this::sounded'), 'random.guide(n.generatorSettings().value().noiseRouter().depth(), density), density, this::sounded'),
+	('boolean slow() { return distant != null && distant.slow(); }', 'boolean slow() { return distant != null && distant.slow() || random.coarse(); }'),
+	('if (slow() || !far.grows(biome)) return null;', 'if (distant != null && distant.slow() || !far.grows(biome)) return null;'),
+	('		boolean hollow = Config.INSTANCE.caves && !draft', '		random.near(exact);\n		boolean hollow = Config.INSTANCE.caves && !draft'),
+	('step <= (rushed || draft ? 1 :', 'step <= (rushed || draft ? draft && random.coarse() ? 0 : 1 :'),
+	('return SeedTerrain.this.area(x, z, true); }', 'boolean was = random.near(true); try { return SeedTerrain.this.area(x, z, true); } finally { random.near(was); } }'),
+]
+PER['Buildings.java'] += [('	private List<Site> again(int cx, int cz) {\n', '	private List<Site> again(int cx, int cz) {\n		if (world.random().coarse()) return List.of();\n')]

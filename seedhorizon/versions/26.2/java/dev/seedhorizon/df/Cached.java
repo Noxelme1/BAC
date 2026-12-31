@@ -41,9 +41,12 @@ final class Cached implements DensityFunction {
 			k.value = Arrays.copyOf(k.value, k.at.length);
 			Arrays.fill(k.at, n, k.at.length, Long.MIN_VALUE);
 		}
-		long at = (long) c.blockX() << 32 | c.blockZ() & 0xFFFFFFFFL;
+		// The game keeps one value for a square of 4 blocks. Functions that ask next to where they are asked themselves depend on that.
+		boolean flat = kind == DensityFunctions.Marker.Type.FlatCache;
+		int x = flat ? c.blockX() & ~3 : c.blockX(), z = flat ? c.blockZ() & ~3 : c.blockZ();
+		long at = (long) x << 32 | z & 0xFFFFFFFFL;
 		if (k.at[place] == at) return k.value[place];
-		double v = f.compute(c);
+		double v = f.compute(flat && (x != c.blockX() || z != c.blockZ() || c.blockY() != 0) ? new SinglePointContext(x, 0, z) : c);
 		k.at[place] = at;
 		return k.value[place] = v;
 	}

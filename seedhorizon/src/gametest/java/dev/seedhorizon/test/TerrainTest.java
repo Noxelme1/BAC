@@ -101,7 +101,7 @@ final class TerrainTest {
 			long time = 0;
 			for (int k = 0; k < spots; k++) {
 				// Spread out evenly without a pattern.
-				int cx = (int) (k * 0x9E3779B1L % 2000), cz = (int) (k * 0x85EBCA77L % 2000);
+				int cx = spot(l, k, true), cz = spot(l, k, false);
 				if (dim.equals("the_end")) cx += Integer.signum(cx + 1) * 70;
 				a = System.nanoTime();
 				var c = l.getChunk(cx, cz, ChunkStatus.TERRAIN);
@@ -162,7 +162,7 @@ final class TerrainTest {
 		Map<String, Integer> soil = new TreeMap<>();
 		long time = 0;
 		for (int k = 0; k < spots * 3 && chunks < spots; k++) {
-			int cx = (int) (k * 0x9E3779B1L % 2000), cz = (int) (k * 0x85EBCA77L % 2000);
+			int cx = spot(l, k, true), cz = spot(l, k, false);
 			if (dim.equals("the_end")) cx += Integer.signum(cx + 1) * 70;
 			long a = System.nanoTime();
 			var v = t.trees(cx * 16, cz * 16, 16);
@@ -174,12 +174,25 @@ final class TerrainTest {
 				if (x >= 0 && z >= 0 && x < 16 && z < 16 && wood(b)) mine.put(new BlockPos(cx * 16 + x, dev.seedhorizon.Voxels.y(p), cz * 16 + z), b.getBlock());
 			}
 			var c = l.getChunk(cx, cz);
+			// Big Globe lets large trees grow once the chunks around are there and running.
+			int grow = Integer.getInteger("lodtest.grow", 0);
+			int tx = cx, tz = cz, wide = Integer.getInteger("lodtest.wide", 1);
+			if (grow > 0) try {
+				l.getServer().submit(() -> { for (int gz = -wide; gz <= wide; gz++) for (int gx = -wide; gx <= wide; gx++) l.setChunkForced(tx + gx, tz + gz, true); }).join();
+				Thread.sleep(grow * 1000L);
+				l.getServer().submit(() -> { for (int gz = -wide; gz <= wide; gz++) for (int gx = -wide; gx <= wide; gx++) l.setChunkForced(tx + gx, tz + gz, false); }).join();
+			} catch (InterruptedException e) { return; }
 			var biome = l.getBiome(new BlockPos(cx * 16 + 8, 80, cz * 16 + 8)).getRegisteredName();
 			int n = 0, before = same;
+			if (grow > 0) for (var e : new java.util.TreeMap<>(mine).entrySet()) if (!name(e.getValue()).endsWith("leaves") && c.getBlockState(e.getKey()).getBlock() != e.getValue()) {
+				System.out.println("LODTEST tree at " + e.getKey().toShortString() + " " + name(e.getValue()) + ", the game has " + name(c.getBlockState(e.getKey()).getBlock()) + ", ground " + c.getHeight(Heightmap.Types.OCEAN_FLOOR, e.getKey().getX(), e.getKey().getZ()));
+				break;
+			}
 			var pos = new BlockPos.MutableBlockPos();
 			for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = c.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 1, low = Math.min(c.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z), c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z)) - 100; y > low && y > l.getMinY(); y--) {
 				var b = c.getBlockState(pos.set(cx * 16 + x, y, cz * 16 + z));
 				if (!wood(b)) continue;
+				if (n == 0 && grow > 0) System.out.println("LODTEST real tree at " + pos.toShortString() + " " + name(b.getBlock()));
 				n++;
 				var m = mine.remove(pos);
 				if (m == b.getBlock()) same++;
@@ -221,7 +234,19 @@ final class TerrainTest {
 		}
 	}
 
-	private static boolean wood(net.minecraft.world.level.block.state.BlockState b) { return b.is(net.minecraft.tags.BlockTags.LOGS) || b.is(net.minecraft.tags.BlockTags.LEAVES); }
+	private static boolean wood(net.minecraft.world.level.block.state.BlockState b) { return HOUSES ? MADE.matcher(name(b.getBlock())).find() : b.is(net.minecraft.tags.BlockTags.LOGS) || b.is(net.minecraft.tags.BlockTags.LEAVES); }
+
+	/** Instead of trees: what people build with. */
+	private static final boolean HOUSES = Boolean.getBoolean("lodtest.houses");
+	private static final java.util.regex.Pattern MADE = java.util.regex.Pattern.compile("brick|concrete|terracotta|planks|glass|quartz|slab|stairs|polished|smooth|wool|copper|tiles");
+
+	/** Spread out evenly without a pattern, or in the town where the player starts. */
+	private static int spot(ServerLevel l, int k, boolean x) {
+		int v = (int) (k * (x ? 0x9E3779B1L : 0x85EBCA77L) % (HOUSES ? 48 : 2000));
+		if (!HOUSES) return v;
+		var at = l.getServer().getPlayerList().getPlayers().getFirst().chunkPosition();
+		return (x ? at.x() : at.z()) - 24 + v;
+	}
 
 	private static String most(Map<String, Integer> m) { return m.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(6).toList().toString(); }
 }

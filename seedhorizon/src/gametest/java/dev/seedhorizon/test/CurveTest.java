@@ -30,11 +30,19 @@ final class CurveTest {
 				if (frames++ == 0) range = SeedHorizon.lods().range;
 			});
 			ctx.takeScreenshot("lod-curve-natural");
+			if (System.getProperty("lodtest.only").contains("border")) {
+				border(ctx, sp);
+				return;
+			}
 			if (System.getProperty("lodtest.only").contains("holes")) {
 				holes(ctx, sp);
 				return;
 			}
 			if (System.getProperty("lodtest.only").contains("globe")) {
+				globe(ctx, sp);
+				return;
+			}
+			if (System.getProperty("lodtest.only").contains("inside")) {
 				globe(ctx, sp);
 				return;
 			}
@@ -55,9 +63,29 @@ final class CurveTest {
 		}
 	}
 
+	/** At the end of the world, where the game makes no more chunks, and with a view as far as numbers go. */
+	private static void border(ClientGameTestContext ctx, net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext sp) {
+		int i = 0;
+		for (String a : new String[]{"64 29999900 150 0 -90 5", "" + Config.FARTHEST + " 29999900 150 0 -90 5", "" + Config.FARTHEST + " 29999900 1500 29999900 -45 20", "" + Config.FARTHEST + " 0 1500 0 -45 10", "" + Config.FARTHEST + " 0 200000 0 -45 40"}) {
+			String[] p = a.split(" ", 2);
+			sp.getServer().runCommand("tp @a " + p[1]);
+			ctx.runOnClient(mc -> {
+				Config.INSTANCE.curvature = Config.Curvature.OFF;
+				Config.INSTANCE.distance = Integer.parseInt(p[0]);
+				SeedHorizon.settingsChanged();
+			});
+			ctx.waitTicks(20);
+			long t = System.nanoTime();
+			rest(ctx);
+			System.out.printf("LODTEST border %s: %.1f s, %s%n", a, (System.nanoTime() - t) / 1e9, ctx.computeOnClient(mc -> SeedHorizon.lods().state()));
+			ctx.takeScreenshot("lod-border-" + i++);
+		}
+	}
+
 	/** From high above, like a planet; and how far a second of flying leads. */
 	private static void globe(ClientGameTestContext ctx, net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext sp) {
 		String[] at = System.getProperty("lodtest.only").contains("wait") ? new String[]{"3 0 1200 0 45 75", "10 0 2000 0 45 45"} : System.getProperty("lodtest.only").contains("haze") ? new String[]{"0 0 900 0 45 80", "0 0 1200 0 45 45", "1 0 900 0 45 80", "3 0 1300 0 45 45"} : new String[]{"1 0 900 0 45 80", "1 0 220 0 45 25", "3 0 1200 0 45 75", "6 0 3000 0 45 60"};
+		if (System.getProperty("lodtest.only").contains("inside")) at = new String[]{"-1 0 140 0 45 -10", "-1 0 700 0 45 20", "-3 0 160 0 45 -5", "-10 0 200 0 45 0", "-10 0 200 0 45 -30"};
 		for (String a : at) {
 			String[] p = a.split(" ", 2);
 			sp.getServer().runCommand("tp @a " + p[1]);
@@ -92,10 +120,10 @@ final class CurveTest {
 				System.out.println("LODTEST curve wait " + i + ": " + ctx.computeOnClient(mc -> SeedHorizon.lods().waiting()));
 				ctx.waitTicks(20);
 			}
-			if (!System.getProperty("lodtest.only").contains("wait")) ctx.takeScreenshot("lod-globe-" + p[1].replace(' ', '_'));
+			if (!System.getProperty("lodtest.only").contains("wait")) ctx.takeScreenshot("lod-globe" + p[0] + "-" + p[1].replace(' ', '_'));
 		}
 		sp.getServer().runCommand("tp @a 0 300 0 0 0");
-		if (!System.getProperty("lodtest.only").contains("look")) for (String c : new String[]{"flyspeed reset", "flyspeed 10", "flyspeed 40", "flyspeed"}) {
+		if (!System.getProperty("lodtest.only").contains("look") && !System.getProperty("lodtest.only").contains("inside")) for (String c : new String[]{"flyspeed reset", "flyspeed 10", "flyspeed 40", "flyspeed"}) {
 			ctx.runOnClient(mc -> mc.player.connection.sendCommand(c));
 			ctx.waitTicks(5);
 			double z = ctx.computeOnClient(mc -> mc.player.getZ());

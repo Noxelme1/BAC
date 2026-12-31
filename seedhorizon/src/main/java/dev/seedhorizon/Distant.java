@@ -59,11 +59,33 @@ interface Distant {
 		Holder<Biome> biome(int x, int z);
 	}
 
+	/** Every block between the points of a grid. */
+	static Land between(Land known, int x0, int z0, int step) {
+		if (known == null) return null;
+		return new Land() {
+			private int near(int v, int v0) { return v0 + (v - v0) / step * step; }
+			@Override public int rock(int x, int z) {
+				int ax = near(x, x0), az = near(z, z0);
+				// Otherwise trees on slopes would stand on steps.
+				float fx = (x - ax) / (float) step, fz = (z - az) / (float) step;
+				float a = net.minecraft.util.Mth.lerp(fx, known.rock(ax, az), known.rock(ax + step, az)), b = net.minecraft.util.Mth.lerp(fx, known.rock(ax, az + step), known.rock(ax + step, az + step));
+				return Math.round(net.minecraft.util.Mth.lerp(fz, a, b));
+			}
+			@Override public int water(int x, int z) {
+				int ax = near(x, x0), az = near(z, z0), w = known.water(ax, az);
+				return w > known.rock(ax, az) ? w : rock(x, z) - 1;
+			}
+			@Override public BlockState top(int x, int z, int rock, int water) { return known.top(near(x, x0), near(z, z0), rock, water); }
+			@Override public Holder<Biome> biome(int x, int z) { return known.biome(near(x, x0), near(z, z0)); }
+		};
+	}
+
 	/** Null for all others, and for versions of these mods that work in another way. */
-	static Distant of(ChunkGenerator gen) {
+	static Distant of(ChunkGenerator gen, long seed) {
 		String name = gen.getClass().getName();
 		try {
 			if (name.equals("dev.terraalpina.minecraft.AlpinaChunkGenerator")) return new Alpina(gen);
+			if (name.equals("builderb0y.bigglobe.chunkgen.BigGlobeScriptedChunkGenerator")) return new BigGlobe(gen, seed);
 			if (name.equals("com.yucareux.tellus.worldgen.EarthChunkGenerator")) return new Tellus(gen);
 		} catch (Exception | LinkageError e) {
 			SeedHorizon.LOG.warn("This version of {} is only known column by column, so the horizon takes longer", name, e);

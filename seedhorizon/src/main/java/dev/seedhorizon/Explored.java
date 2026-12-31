@@ -60,7 +60,12 @@ public final class Explored {
 
 	private boolean full;
 
-	public Explored(Path dir) { this.dir = dir; }
+	final Beams beams;
+
+	public Explored(Path dir) {
+		this.dir = dir;
+		beams = new Beams(dir.resolve("beacons.txt"));
+	}
 
 	/** For names that come from a server. */
 	static String fileName(String s) {
@@ -79,6 +84,11 @@ public final class Explored {
 		r.used = System.nanoTime();
 		return r;
 	}
+
+	/** Any thread. Null if nobody has been there. */
+	Chunk seen(int cx, int cz) { return region(cx >> 5, cz >> 5).chunks[(cz & 31) * 32 + (cx & 31)]; }
+
+	boolean has(int cx, int cz) { return seen(cx, cz) != null; }
 
 	/** Worker thread. */
 	void put(int cx, int cz, Chunk c) {
@@ -377,6 +387,7 @@ public final class Explored {
 
 	/** write: false if the player does not want anything on disk. It then stays in memory. */
 	void save(boolean write) {
+		if (write) beams.save();
 		regions.forEach((k, r) -> {
 			synchronized (r) {
 				if (r.dirty) {

@@ -60,6 +60,7 @@ public final class ServerSeed {
 	/** Called when the player leaves the server. */
 	static void leave() {
 		told = null;
+		given = null;
 		suggested.clear();
 		enter(null, null);
 		lasting = null;
@@ -89,6 +90,10 @@ public final class ServerSeed {
 
 	/** Typed in by the player, who gets an answer in any case. */
 	static void type(long s) {
+		if (given != null) {
+			say("secret");
+			return;
+		}
 		if (level == null) {
 			say("not_here");
 			return;
@@ -107,6 +112,17 @@ public final class ServerSeed {
 	}
 
 	private static Long typed;
+
+	/** From the server itself. It is for the mod alone: never shown, logged or saved, and no guess of the player is confirmed. */
+	static void given(long s) {
+		if (given != null && given == s) return;
+		given = s;
+		seed = null;
+		typed = null;
+		refuted.remove(s);
+	}
+	private static Long given;
+	static boolean secret() { return given != null; }
 
 	/** From SeedCrackerX. May come from any thread. */
 	public static void suggest(long s) { Minecraft.getInstance().execute(() -> suggested.add(s)); }
@@ -141,7 +157,7 @@ public final class ServerSeed {
 	public static String progress() { return samples.size() + " biome samples of " + samples.values().stream().map(Sample::biome).distinct().count() + " kinds, " + (busy ? "checking" : "idle"); }
 
 	/** Whether SeedCrackerX has anything to do: not while a seed is still being checked. */
-	static boolean wanted() { return seed == null && refuted.containsAll(suggested); }
+	static boolean wanted() { return seed == null && given == null && refuted.containsAll(suggested); }
 
 	private static long kinds() { return samples.values().stream().map(Sample::biome).distinct().count(); }
 
@@ -162,14 +178,16 @@ public final class ServerSeed {
 			if (found.seed != null) {
 				seed = found.seed;
 				Rules.fits(found.registries);
-				remember();
-				if (!seed.equals(told)) say("found", Long.toString(seed));
+				if (!secret()) remember();
+				if (!seed.equals(told)) if (secret()) say("secret"); else say("found", Long.toString(seed));
 				told = seed;
 				if (typed != null && !typed.equals(seed)) say("wrong", Long.toString(typed));
 				typed = null;
 				return true;
 			}
 			refuted.addAll(found.wrong);
+			// A world that was not made from its seed, such as a lobby.
+			if (given != null && found.wrong.contains(given)) given = null;
 			if (typed != null && found.wrong.contains(typed)) {
 				say("wrong", Long.toString(typed));
 				typed = null;
@@ -178,10 +196,11 @@ public final class ServerSeed {
 		}
 		if (level == null || busy || !Rules.prepared() || samples.size() < ENOUGH) return false;
 		// Where everything is one biome, many seeds would do.
-		if (kinds() < 3 && samples.size() < 200) return false;
+		if (given == null && kinds() < 3 && samples.size() < 200) return false;
 		if (seed != null) return false;
 		var check = new ArrayList<Long>();
-		for (long s : suggested) if (!refuted.contains(s)) check.add(s);
+		if (given != null) check.add(given);
+		else for (long s : suggested) if (!refuted.contains(s)) check.add(s);
 		boolean whole = !check.isEmpty();
 		if (!whole) {
 			// The upper 16 bits need a varied view to tell them apart, and many starting points would take forever.
@@ -287,17 +306,18 @@ public final class ServerSeed {
 
 	/** Logs are often shown to others to get help. What a server keeps secret does not belong there, no matter who found it out. */
 	public static String withoutSeeds(String log) {
-		if (level == null && lasting == null && suggested.isEmpty()) return log;
+		if (level == null && lasting == null && given == null && suggested.isEmpty()) return log;
 		return NUMBER.matcher(log).replaceAll(m -> {
 			var n = com.google.common.primitives.Longs.tryParse(m.group());
 			// Hardly anything else in a chat has that many digits. Short ones are only known here.
-			return m.end() - m.start() >= 12 || n != null && (n.equals(seed) || n.equals(typed) || suggested.contains(n) || refuted.contains(n)) ? "<seed>" : m.group();
+			return m.end() - m.start() >= 12 || n != null && (n.equals(seed) || n.equals(given) || n.equals(typed) || suggested.contains(n) || refuted.contains(n)) ? "<seed>" : m.group();
 		});
 	}
 	private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("(?<![\\d.])-?\\d+(?![\\d.]\\d)");
 
 	static void say(String key, Object... args) {
 		var p = Minecraft.getInstance().player;
-		if (p != null) p.sendSystemMessage(Component.translatable("seedhorizon.seed." + key, args));
+		// Not in the middle of a video.
+		if (p != null && !Replays.watching()) p.sendSystemMessage(Component.translatable("seedhorizon.seed." + key, args));
 	}
 }

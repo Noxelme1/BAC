@@ -197,7 +197,7 @@ public final class Mesher {
 		m.originX = x0;
 		m.originZ = z0;
 		try {
-			return m.mesh(curveRadius);
+			return m.mesh(Math.abs(curveRadius));
 		} catch (Throwable e) {
 			// Nobody else knows of this memory.
 			MemoryUtil.memFree(m.buf);

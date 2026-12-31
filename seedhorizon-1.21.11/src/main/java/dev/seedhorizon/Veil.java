@@ -120,7 +120,7 @@ public final class Veil {
 
 	/** Whether it is time for another look. */
 	static boolean wants() {
-		if (off || frozen || broken || SeedHorizon.shadersActive() || System.nanoTime() - last < pause) return false;
+		if (off || frozen || broken || Config.INSTANCE.planet() < 0 || SeedHorizon.shadersActive() || System.nanoTime() - last < pause) return false;
 		for (var s : ring) if (s == null || s.fence == 0) return true;
 		return false;
 	}

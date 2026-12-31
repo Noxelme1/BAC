@@ -53,9 +53,12 @@ public class Probe {
 			mc.options.pauseOnLostFocus = false;
 			mc.options.onboardAccessibility = false;
 			mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+			if (Boolean.getBoolean("probe.caves")) Config.INSTANCE.caves = true;
 			Config.INSTANCE.distance = Integer.getInteger("probe.distance", 512);
 			Config.INSTANCE.overlay = Boolean.getBoolean("probe.overlay");
 			if (Boolean.getBoolean("probe.flat")) Config.INSTANCE.curvature = Config.Curvature.OFF;
+			if (System.getProperty("probe.bend") != null) Config.INSTANCE.bend(Integer.getInteger("probe.bend"));
+			if (System.getProperty("probe.fov") != null) mc.options.fov().set(Integer.getInteger("probe.fov"));
 		}
 		if (Boolean.getBoolean("probe.crack")) {
 			SeedHorizon.pretendRemote = true;
@@ -92,6 +95,26 @@ public class Probe {
 						else if (c.equals("starts")) Check.villages(server.overworld());
 						else if (c.equals("streams")) Check.streams(server.overworld());
 						else if (c.equals("ground")) Check.ground(server.overworld());
+						else if (c.equals("ftf")) {
+							// FreeTerraForged keeps its land in a data pack that its own screen writes.
+							var out = java.nio.file.Path.of(System.getProperty("probe.dump"));
+							var sets = Class.forName("etcodehome.freeterraforged.data.worldgen.preset.settings.Presets").getMethod("makeFTFDefault").invoke(null);
+							for (var m : Class.forName("etcodehome.freeterraforged.data.worldgen.Datapacks").getMethods()) if (m.getName().equals("makePreset"))
+								((net.minecraft.data.DataGenerator) m.invoke(null, sets, server.registryAccess(), out.resolve("cache"), out.resolve("pack"), "default")).run();
+						}
+						else if (c.equals("depth")) {
+							var l = server.overworld();
+							var rs = l.getChunkSource().randomState();
+							var set = ((net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator) l.getChunkSource().getGenerator()).generatorSettings().value();
+							var mine = new dev.seedhorizon.df.RandomState(rs, l.getSeed(), set);
+							var ours = new dev.seedhorizon.SeedTerrain(l);
+							for (int k = 0; k < 8; k++) {
+								int x = k * 777, z = k * 1311;
+								var at = new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 0, z);
+								say("at " + x + " " + z + " real " + l.getChunk(x >> 4, z >> 4).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, x & 15, z & 15) + " game's depth " + (0.0 + rs.router().depth().compute(at) / .0078125) + " ours " + mine.sampleBlockValueUncached(set.noiseRouter().depth(), x, 0, z) / .0078125
+									+ " placement " + ours.placementGround(x & ~63, z & ~63)[(z & 63) * 64 + (x & 63)] + " final " + rs.router().finalDensity().compute(at) + " " + mine.sampleBlockValueUncached(set.noiseRouter().finalDensity(), x, 0, z));
+							}
+						}
 						else Check.compare(server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(c))));
 					} catch (Throwable e) {
 						say(c + " failed: " + e);
@@ -124,7 +147,23 @@ public class Probe {
 		if (ticks % 200 == 0 && mc.level != null) say("dark after " + ticks / 20 + " s: " + open(mc.player.blockPosition()) + " of 49 open; " + why(mc));
 		if (ticks % 200 == 0) say(SeedHorizon.lods() == null ? "no lods" : (System.currentTimeMillis() - since) / 1000 + " s " + SeedHorizon.lods().waiting());
 		var lods = SeedHorizon.lods();
-		boolean done = lods != null && ticks > 100 && lods.missing == 0 && lods.unfinished == 0;
+		boolean done = lods != null && ticks > (spot == 0 && System.getProperty("probe.run") != null ? 260 : 100) && lods.missing == 0 && lods.unfinished == 0;
+		// Things to look at, set up while the first spot is there.
+		if (spot == 0 && ticks == 110 && System.getProperty("probe.run") != null) {
+			var server = mc.getSingleplayerServer();
+			for (String c : System.getProperty("probe.run").split(";")) server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), c));
+		}
+		if (spot == 0 && ticks % 60 == 0 && System.getProperty("probe.light") != null) {
+			String[] q = System.getProperty("probe.light").split(",");
+			for (int i = 0; i + 2 < q.length; i += 3) {
+				var at = new net.minecraft.core.BlockPos(Integer.parseInt(q[i]), Integer.parseInt(q[i + 1]), Integer.parseInt(q[i + 2]));
+				var there = mc.getSingleplayerServer().overworld();
+				say("light at " + ticks + " " + at.toShortString() + ": game sky " + mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) + " lamps " + mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) + ", server sky " + there.getBrightness(net.minecraft.world.level.LightLayer.SKY, at) + ", ours " + ours(at.getX(), at.getZ()));
+			}
+		}
+		// Land kept by another mod.
+		if (spot == 0 && ticks == 80 && System.getProperty("probe.import") != null) dev.seedhorizon.Import.start(System.getProperty("probe.import"));
+		if (dev.seedhorizon.Import.running()) return;
 		if (!done && ticks < WAIT * 20) return;
 		if (done && ticks < Integer.getInteger("probe.least", 200)) return;
 		say("spot " + SPOTS[spot] + ": " + SeedHorizon.status() + ", " + mc.getFps() + " fps, filled after " + SeedHorizon.filledAfter + " s, ready after " + SeedHorizon.readyAfter + " s, chunks " + mc.level.getChunkSource().getLoadedChunksCount());
@@ -289,6 +328,32 @@ public class Probe {
 				if ((boolean) reaches.invoke(null, mc.level, cx, cz, cam, rd)) ground++;
 			}
 			return "loaded " + loaded + ", complete " + whole + ", drawn " + drawn + ", ground " + ground;
+		} catch (ReflectiveOperationException e) {
+			return e.toString();
+		}
+	}
+
+	/** What was recorded of a column. */
+	private static String ours(int x, int z) {
+		try {
+			var f = SeedHorizon.class.getDeclaredMethod("explored");
+			f.setAccessible(true);
+			Object e = f.invoke(null);
+			var m = e.getClass().getDeclaredMethod("seen", int.class, int.class);
+			m.setAccessible(true);
+			Object c = m.invoke(e, x >> 4, z >> 4);
+			if (c == null) return "nothing";
+			var fields = new java.util.HashMap<String, Object>();
+			for (String n : new String[]{"ground", "light", "build"}) {
+				var a = c.getClass().getDeclaredField(n);
+				a.setAccessible(true);
+				fields.put(n, a.get(c));
+			}
+			int i = (z & 15) << 4 | x & 15, l = ((byte[]) fields.get("light"))[i];
+			var built = new java.util.TreeMap<Integer, Integer>();
+			int[] b = (int[]) fields.get("build");
+			if (b != null) for (int k = 0; k < b.length; k += 5) built.merge(b[k + 4], 1, Integer::sum);
+			return "ground " + ((short[]) fields.get("ground"))[i] + " sky " + (l >> 4 & 15) + " lamps " + (l & 15) + " faces " + built;
 		} catch (ReflectiveOperationException e) {
 			return e.toString();
 		}

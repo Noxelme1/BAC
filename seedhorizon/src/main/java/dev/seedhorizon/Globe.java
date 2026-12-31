@@ -8,16 +8,20 @@ import org.joml.Vector3d;
 /**
  * The ball the distant land lies on. Sea level is its surface, and it touches the flat disc of real chunks around the
  * camera all the way round. A distance on the map becomes a way along the surface, and what stands upright on the map
- * points away from the middle of the ball. radius 0: no ball, everything stays flat.
+ * points away from the middle of the ball. radius 0: no ball, everything stays flat. Less than 0: the land lies on the inside
+ * of a hollow ball and rises all around; the same formulas hold, with angles below 0.
  */
 record Globe(double radius, double flat, double sea, Vec3 cam) {
 	/** Beyond a quarter of the way round nothing can be seen any more. */
 	private static final double MOST = 1.5;
+	/** On the inside one sees nearly all of it. The rest stays open for the sky, and circles there would be tiny. */
+	static final double MOST_INSIDE = 2.6;
 
-	private double angle(double way) { return radius == 0 ? 0 : Math.clamp((way - flat) / radius, 0, MOST); }
+	private double angle(double way) { return radius == 0 ? 0 : radius > 0 ? Math.clamp((way - flat) / radius, 0, MOST) : Math.clamp((way - flat) / radius, -MOST_INSIDE, 0); }
 
 	/** How far one can see along the surface: to the horizon, and on to peaks that rise above it. */
 	static double sight(double radius, double flat, double height, double peak) {
+		if (radius < 0) return flat - radius * MOST_INSIDE;
 		return flat + radius * Math.min(MOST, Math.acos(radius / (radius + Math.max(24, height))) + Math.acos(radius / (radius + peak)));
 	}
 
@@ -35,6 +39,9 @@ record Globe(double radius, double flat, double sea, Vec3 cam) {
 		return sea - cam.y + (y - sea) * Math.cos(a) - 2 * radius * s * s;
 	}
 
+	/** How far something on the sea is from the camera, at least, if it begins and ends that far along the surface. */
+	double away(double near, double far) { return Math.min(Math.hypot(across(near, sea), up(near, sea)), Math.hypot(across(far, sea), up(far, sea))); }
+
 	/** How far along the surface one looks in a direction (across and up): to the sea there, or to the horizon if it goes just past. NaN: into the sky. */
 	double aim(double side, double up) {
 		double top = sea - cam.y;
@@ -42,6 +49,10 @@ record Globe(double radius, double flat, double sea, Vec3 cam) {
 		if (radius == 0) return Double.NaN;
 		// In that direction the land is a circle around a point below the edge of the flat disc.
 		double cy = top - radius, along = side * flat + up * cy, off = along * along - flat * flat - cy * cy + radius * radius;
+		if (radius < 0) {
+			double t = along + Math.sqrt(Math.max(0, off));
+			return flat - radius * Math.clamp(Math.atan2(t * side - flat, cy - t * up), 0, MOST_INSIDE);
+		}
 		if (along <= 0) return Double.NaN;
 		double t = along - Math.sqrt(Math.max(0, off)), a = Math.atan2(t * side - flat, t * up - cy);
 		return flat + radius * Math.clamp(a, 0, MOST);

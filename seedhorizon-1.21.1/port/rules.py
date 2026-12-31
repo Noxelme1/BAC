@@ -47,6 +47,7 @@ PER['SeedTerrain.java'] = [
 	('new Skin(materials, random,', 'new Skin(new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level), materials, random,'),
 	('.getCarvers()', '.getCarvers(net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR)'),
 	(R(r'\bWorldCarver>'), 'ConfiguredWorldCarver<?>>'),
+	('private static boolean spares(Object carver) { return false; }', 'private static boolean spares(Object carver) { return (carver instanceof Holder<?> h ? h.value() : carver) instanceof ConfiguredWorldCarver<?> c && !c.config().replaceable.contains(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.builtInRegistryHolder()); }'),
 	('var context = VerticalAnchor.Context.from(gen, level);', 'var context = digger(x0, z0);'),
 	('if (c instanceof CaveWorldCarver cave) {', 'if (c.worldCarver() instanceof CaveWorldCarver cave && c.config() instanceof net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration how) {'),
 	('digger.caves(cave, r -> cave.y().sample(r, context), dice, from);', 'digger.caves(cave, how, r -> how.y.sample(r, context), dice, from);'),
@@ -157,31 +158,6 @@ PER['Slab.java'] = [('import com.mojang.blaze3d.systems.RenderSystem;\n', ''), (
 PER['ServerSeed.java'] = [
 	('return c.getBiome(x, y, z);', 'return level.getBiome(new net.minecraft.core.BlockPos(x, y, z));'),
 	('return new BiomeManager(source, BiomeManager.obfuscateSeed(world.seed()))::getBiome;', 'var near = new BiomeManager(source, BiomeManager.obfuscateSeed(world.seed()));\n\t\treturn (x, y, z) -> near.getBiome(new net.minecraft.core.BlockPos(x, y, z));'), BIOMES,
-	('\tprivate static Long typed;\n', '''	private static Long typed;
-
-	/** From the server itself, so there is nothing to check. It is for the mod alone: never shown, logged or saved, and no guess of the player is confirmed. */
-	public static void given(long s) {
-		given = s;
-		if (level != null) result.set(null);
-	}
-	private static Long given;
-	public static boolean secret() { return given != null; }
-'''),
-	('\t\tif (!extra.isEmpty()) structureSeeds = extra;\n', '''		if (given != null) {
-			if (level == null || !Rules.prepared() || given.equals(seed)) return false;
-			seed = given;
-			Rules.fits(Rules.choices(level).stream().findFirst().orElse(null));
-			return true;
-		}
-		if (!extra.isEmpty()) structureSeeds = extra;
-'''),
-	('\tstatic void type(long s) {\n', '''	static void type(long s) {
-		if (given != null) {
-			say("secret");
-			return;
-		}
-'''),
-	('\t\ttold = null;\n\t\tsuggested.clear();', '\t\ttold = null;\n\t\tgiven = null;\n\t\tsuggested.clear();'),
 ]
 PER['SettingsScreen.java'] = [(R(r'\t\t\t\ttoggle\("force_vulkan".*?\n'), ''), (R(r'\t\t\t\tif \(Config\.DIRECT\).*?\n'), ''), (R(r'\t\t\t\ttoggle\("portals".*?\n'), ''), (R(r'\t\t\t\ttoggle\("portal_shaders".*?\n'), ''),
 	(R(r'\t\t\t\tcycle\("smooth".*?\n'), ''), ('CycleButton.builder(name, shown).withValues(values)', 'CycleButton.builder(name).withValues(values).withInitialValue(shown)'), ('minecraft.setScreenAndShow(parent)', 'minecraft.setScreen(parent)')]
@@ -295,15 +271,82 @@ PER['Flora.java'] += [
 	('small(f.value().feature().value()) ? " small"', 'small(f.value().feature().value().feature()) ? " small"'),
 	('skin.at(near.getBiome(x, y, z), x, y + 1, z,', 'skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
 ]
-PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]
+PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.sampler().sample(x, y, z))')]
 
 PER['Foliage.java'] = [('s.isSolidRender()', 's.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)')]
 
 PER['Config.java'] = PER.get('Config.java', []) + [(re.compile(r'\t/\*\* With Vulkan on Windows.*?OS\.WINDOWS;\n', re.S), '')]
 
-FILES.append('Journal.java')
+FILES += ['Journal.java', 'Import.java', 'Rocks.java', 'Sqlite.java', 'Unpack.java', 'Beams.java', 'Moulds.java']
 PER['Journal.java'] = [('cutout leaves %s,', 'graphics %s,'), ('o.cutoutLeaves().get()', 'o.graphicsMode().get()')]
 PER['Pace.java'].append((re.compile(r'\t\tif \(mc\.getFramerateLimitTracker\(\)\.getThrottleReason\(\) != .*?\n'), ''))
 
 # Here weighted models draw their number another way.
 PER['Mesher.java'] += [('return random.nextInt(5);', 'return Math.abs((int) random.nextLong()) % 5;')]
+
+# 0.11.0
+PER['Import.java'] = [('s.is(net.minecraft.tags.BlockTags.GRASS_BLOCKS)', 's.is(Blocks.GRASS_BLOCK)'), ('mc.player.sendSystemMessage(Component.translatable("seedhorizon.import." + what, with))', 'mc.player.displayClientMessage(Component.translatable("seedhorizon.import." + what, with), false)')]
+PER['Beams.java'] = [('here.x()', 'here.x'), ('here.z()', 'here.z'), ('import net.minecraft.client.renderer.SubmitNodeCollector;', 'import net.minecraft.client.renderer.MultiBufferSource;'), ('SubmitNodeCollector to', 'MultiBufferSource to'),
+	('import net.minecraft.world.level.block.entity.BeaconBeamOwner;', 'import net.minecraft.world.level.block.entity.BeaconBlockEntity;'), (R(r'\bBeaconBeamOwner\b'), 'BeaconBlockEntity'),
+	('mc.options.getEffectiveRenderDistance()', 'mc.options.getEffectiveRenderDistance()'), ('float time = Math.floorMod(level.getGameTime(), 40) + mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);', 'float part = mc.getTimer().getGameTimeDeltaPartialTick(true);'),
+	('BeaconRenderer.submitBeaconBeam(pose, to, BeaconRenderer.BEAM_LOCATION, 1, time, at,', 'BeaconRenderer.renderBeaconBeam(pose, to, BeaconRenderer.BEAM_LOCATION, part, 1, level.getGameTime(), at,'),
+	('BeaconRenderer.SOLID_BEAM_RADIUS', '.2f'), ('BeaconRenderer.BEAM_GLOW_RADIUS', '.25f')]
+# There is no collecting yet: whatever is drawn asks for a buffer by the picture it needs.
+PER['Moulds.java'] = [(R(r'import net\.minecraft\.client\.(model\.Model|model\.geom\.ModelPart|renderer\.SubmitNodeCollector|renderer\.blockentity\.state\.\w+|renderer\.rendertype\.RenderType|renderer\.state\.level\.\w+|resources\.model\.sprite\.\w+);\n'), ''),
+	('import java.lang.reflect.Proxy;\n', ''), ('import net.minecraft.world.phys.Vec3;\n', ''), ('import net.minecraft.client.renderer.texture.TextureAtlasSprite;', 'import net.minecraft.client.renderer.texture.TextureAtlas;\nimport net.minecraft.client.renderer.texture.TextureAtlasSprite;'),
+	('import java.util.regex.Pattern;', 'import dev.seedhorizon.look.Models;\nimport java.util.regex.Pattern;'),
+	(R(r'\tprivate static <E extends BlockEntity, S extends.*?\tprivate static Picture of\(TextureAtlasSprite s\)', re.S), '''	private static <E extends BlockEntity> void draw(BlockEntityRenderer<E> by, E thing, List<Quad> out) {
+		if (by != null) by.render(thing, 0, new PoseStack(), type -> new Corners(out, type.toString()), 0, 0);
+	}
+
+	private static Picture of(TextureAtlasSprite s)'''),
+	('s.contents().originalImage', 's.contents().getOriginalImage()'),
+	('int c = image.getPixel(i % w, i / w);', 'int c = Models.pixel(image, i % w, i / w);'),
+	('mc.getModelManager().getBlockStateModelSet().getParticleMaterial(s).sprite()', 'Models.getParticleMaterial(s).sprite()'),
+	(R(r'(\t\tprivate final List<Quad> out;\n)\t\tprivate final Picture on;\n\t\tprivate final int tint;\n'), r'\1\t\tprivate final String type;\n\t\tprivate int tint = -1;\n'),
+	(R(r'\t\tCorners\(List<Quad> out, Picture on, int tint\) \{.*?\n\t\t\}\n', re.S), '''		Corners(List<Quad> out, String type) {
+			this.out = out;
+			this.type = type;
+		}
+
+		/** Many pictures lie together on a big one. Which of them it is shows by the place. */
+		private void quad() {
+			var m = FILE.matcher(type);
+			if (!m.find()) return;
+			var at = Minecraft.getInstance().getTextureManager().getTexture(ResourceLocation.fromNamespaceAndPath(m.group(1), m.group(2)));
+			if (!(at instanceof TextureAtlas atlas)) {
+				var on = of(type);
+				if (on != null) out.add(new Quad(some, on, tint));
+				return;
+			}
+			float u = 0, v = 0;
+			for (var c : some) {
+				u += c.u / 4;
+				v += c.v / 4;
+			}
+			for (var s : atlas.getTextures().values()) {
+				if (u <= s.getU0() || u >= s.getU1() || v <= s.getV0() || v >= s.getV1()) continue;
+				var there = new Corner[4];
+				for (int i = 0; i < 4; i++) there[i] = new Corner(some[i].x, some[i].y, some[i].z, (some[i].u - s.getU0()) / (s.getU1() - s.getU0()), (some[i].v - s.getV0()) / (s.getV1() - s.getV0()));
+				out.add(new Quad(there, of(s), tint));
+				return;
+			}
+		}
+'''),
+	('out.add(new Quad(some, on, tint));\n\t\t\t\tsome', 'quad();\n\t\t\t\tsome'),
+	('@Override public VertexConsumer setColor(int r, int g, int b, int a) { return this; }', '@Override public VertexConsumer setColor(int r, int g, int b, int a) { return setColor(a << 24 | r << 16 | g << 8 | b); }'),
+	('@Override public VertexConsumer setColor(int c) { return this; }', '@Override public VertexConsumer setColor(int c) {\n\t\t\ttint = c;\n\t\t\treturn this;\n\t\t}'),
+	(R(r'\t\t@Override public VertexConsumer (setUv3|setLineWidth)\(.*?\n'), '')]
+PER['Import.java'] += [('s.getStringOr("Name", s.getStringOr("id", ""))', 's.contains("Name") ? s.getString("Name") : s.getString("id")'), (R(r'tag\.getStringOr\(("\w+"), ""\)'), r'tag.getString(\1)'), ('s.getCompoundOrEmpty(list)', 's.getCompound(list)'),
+	('w.level.getMaxY()', '(w.level.getMaxBuildHeight() - 1)'), ('p.keySet()', 'p.getAllKeys()'), ('p.getStringOr(n, "")', 'p.getString(n)'), ('level.registryAccess().lookupOrThrow(Registries.BIOME)', 'level.registryAccess().lookupOrThrow((net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<Biome>>) Registries.BIOME)')]
+
+# 0.11.0: Terrain Diffusion only draws land close by in full, see Diffused.
+PER['SeedTerrain.java'] += [
+	(R(r'n\.generatorSettings\(\)\.value\(\)\.noiseRouter\(\)\.depth\(\), density, this::sounded'), 'random.guide(n.generatorSettings().value().noiseRouter().depth(), density), density, this::sounded'),
+	('boolean slow() { return distant != null && distant.slow(); }', 'boolean slow() { return distant != null && distant.slow() || random.coarse(); }'),
+	('if (slow() || !far.grows(biome)) return null;', 'if (distant != null && distant.slow() || !far.grows(biome)) return null;'),
+	('		boolean hollow = Config.INSTANCE.caves && !draft', '		random.near(exact);\n		boolean hollow = Config.INSTANCE.caves && !draft'),
+	('step <= (rushed || draft ? 1 :', 'step <= (rushed || draft ? draft && random.coarse() ? 0 : 1 :'),
+	('return SeedTerrain.this.area(x, z, true); }', 'boolean was = random.near(true); try { return SeedTerrain.this.area(x, z, true); } finally { random.near(was); } }'),
+]
+PER['Buildings.java'] += [('	private List<Site> again(int cx, int cz) {\n', '	private List<Site> again(int cx, int cz) {\n		if (world.random().coarse()) return List.of();\n')]

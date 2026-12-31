@@ -57,3 +57,6 @@
 /seedhorizon-1.21*/build.gradle
 /seedhorizon-1.21*/gradle.properties
 /seedhorizon-1.21*/port/shot.sh
+!/seedhorizon-server/src/**/*.java
+!/seedhorizon-server/src/**/*.yml
+!/seedhorizon-server/*.gradle

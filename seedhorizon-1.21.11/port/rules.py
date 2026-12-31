@@ -47,6 +47,7 @@ PER['SeedTerrain.java'] = [
 	('new Skin(materials, random,', 'new Skin(new net.minecraft.world.level.levelgen.WorldGenerationContext(gen, level), materials, random,'),
 	('.getCarvers()', '.getCarvers(net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR)'),
 	(R(r'\bWorldCarver>'), 'ConfiguredWorldCarver<?>>'),
+	('private static boolean spares(Object carver) { return false; }', 'private static boolean spares(Object carver) { return (carver instanceof Holder<?> h ? h.value() : carver) instanceof ConfiguredWorldCarver<?> c && !c.config().replaceable.contains(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.builtInRegistryHolder()); }'),
 	('var context = VerticalAnchor.Context.from(gen, level);', 'var context = digger(x0, z0);'),
 	('if (c instanceof CaveWorldCarver cave) {', 'if (c.worldCarver() instanceof CaveWorldCarver cave && c.config() instanceof net.minecraft.world.level.levelgen.carver.CaveCarverConfiguration how) {'),
 	('digger.caves(cave, r -> cave.y().sample(r, context), dice, from);', 'digger.caves(cave, how, r -> how.y.sample(r, context), dice, from);'),
@@ -157,31 +158,6 @@ PER['Slab.java'] = [('import com.mojang.blaze3d.systems.RenderSystem;\n', ''), (
 PER['ServerSeed.java'] = [
 	('return c.getBiome(x, y, z);', 'return level.getBiome(new net.minecraft.core.BlockPos(x, y, z));'),
 	('return new BiomeManager(source, BiomeManager.obfuscateSeed(world.seed()))::getBiome;', 'var near = new BiomeManager(source, BiomeManager.obfuscateSeed(world.seed()));\n\t\treturn (x, y, z) -> near.getBiome(new net.minecraft.core.BlockPos(x, y, z));'), BIOMES,
-	('\tprivate static Long typed;\n', '''	private static Long typed;
-
-	/** From the server itself, so there is nothing to check. It is for the mod alone: never shown, logged or saved, and no guess of the player is confirmed. */
-	public static void given(long s) {
-		given = s;
-		if (level != null) result.set(null);
-	}
-	private static Long given;
-	public static boolean secret() { return given != null; }
-'''),
-	('\t\tif (!extra.isEmpty()) structureSeeds = extra;\n', '''		if (given != null) {
-			if (level == null || !Rules.prepared() || given.equals(seed)) return false;
-			seed = given;
-			Rules.fits(Rules.choices(level).stream().findFirst().orElse(null));
-			return true;
-		}
-		if (!extra.isEmpty()) structureSeeds = extra;
-'''),
-	('\tstatic void type(long s) {\n', '''	static void type(long s) {
-		if (given != null) {
-			say("secret");
-			return;
-		}
-'''),
-	('\t\ttold = null;\n\t\tsuggested.clear();', '\t\ttold = null;\n\t\tgiven = null;\n\t\tsuggested.clear();'),
 ]
 PER['SettingsScreen.java'] = [(R(r'\t\t\t\ttoggle\("force_vulkan".*?\n'), ''), (R(r'\t\t\t\tif \(Config\.DIRECT\).*?\n'), ''), (R(r'\t\t\t\ttoggle\("portals".*?\n'), ''), (R(r'\t\t\t\ttoggle\("portal_shaders".*?\n'), ''),
 	(R(r'\t\t\t\tcycle\("smooth".*?\n'), ''), ('CycleButton.builder(name, shown).withValues(values)', 'CycleButton.builder(name).withValues(values).withInitialValue(shown)'), ('minecraft.setScreenAndShow(parent)', 'minecraft.setScreen(parent)')]
@@ -291,7 +267,7 @@ PER['Flora.java'] += [
 	('small(f.value().feature().value()) ? " small"', 'small(f.value().feature().value().feature()) ? " small"'),
 	('skin.at(near.getBiome(x, y, z), x, y + 1, z,', 'skin.at(near.getBiome(new BlockPos(x, y, z)), x, y + 1, z,'),
 ]
-PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.mc.sampler().sample(x, y, z))')]
+PER['SeedTerrain.java'] += [('climates.at(c.sample(x, y, z))', 'climates.at(random.sampler().sample(x, y, z))')]
 
 PER['Config.java'] = PER.get('Config.java', []) + [(re.compile(r'\t/\*\* With Vulkan on Windows.*?OS\.WINDOWS;\n', re.S), '')]
 

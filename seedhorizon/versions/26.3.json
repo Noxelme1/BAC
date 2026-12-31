@@ -387,12 +387,20 @@
 				", pass.activeSubpass()",
 				""
 			]
+		],
+		"Import.java": [
+			[
+				"(?m)^\t\tvar own = Replays\\.own\\(\\);\n\t\tLong seed = own != null .*?obfuscateSeed\\(seed\\);",
+				"\t\treturn level.getBiomeManager().biomeZoomSeed;",
+				1
+			]
 		]
 	},
 	"classtweaker": [
 		"accessible\tfield\tnet/minecraft/world/level/levelgen/densityfunction/DensityBuffer\tvalues\t[F",
 		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\tupdateXZ\t(IIII)V",
 		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\tupdateY\t(IIII)V",
-		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\t<init>\t(Lnet/minecraft/world/level/levelgen/material/MaterialSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V"
+		"accessible\tmethod\tnet/minecraft/world/level/levelgen/material/MaterialRuleContext\t<init>\t(Lnet/minecraft/world/level/levelgen/material/MaterialSystem;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;Lnet/minecraft/world/level/levelgen/densityfunction/DensitySamplerSet;Ljava/util/function/Function;Lnet/minecraft/world/level/levelgen/WorldGenerationContext;Ljava/util/Set;)V",
+		"accessible\tfield\tnet/minecraft/world/level/biome/BiomeManager\tbiomeZoomSeed\tJ"
 	]
 }

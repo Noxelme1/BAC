@@ -1,0 +1,7 @@
+# Gives the seed of a world to the mod BigAhhhChunks in the game of each player, so that they see its distance at once.
+# The mod never shows or saves it, but somebody with special tools could still get at it.
+# If false, nothing is sent: the mod then works the seed out itself, or players type it in.
+tell-seed: true
+
+# Worlds whose seed is never sent, such as those for events.
+secret-worlds: []

@@ -46,10 +46,47 @@ public final class RandomState {
 		this.seed = seed;
 		this.settings = settings;
 		random = mc.random;
+		diffused = diffused(settings);
+		for (var i : mc.getClass().getInterfaces()) if (i.getName().contains("terraforged")) try {
+			fills = i.getMethod("wrap", DensityFunction.class);
+		} catch (NoSuchMethodException e) {
+			// Another one of its interfaces.
+		}
 	}
 
+	/** Null without Terrain Diffusion. */
+	private Diffused diffused;
+
+	private Diffused diffused(NoiseGeneratorSettings settings) {
+		if (settings == null) return null;
+		var f = settings.noiseRouter().finalDensity();
+		if (f instanceof DensityFunctions.HolderHolder h) f = h.function().value();
+		if (!Diffused.is(f)) return null;
+		try {
+			return new Diffused(f);
+		} catch (ReflectiveOperationException e) {
+			// Without its coarse map every far tile would keep the graphics card busy for minutes.
+			throw new IllegalStateException("Another version of Terrain Diffusion", e);
+		}
+	}
+
+	/** Whether land far away is only known roughly. */
+	public boolean coarse() { return diffused != null; }
+
+	/** Tells whether this thread works on land close by, and returns what it was before. */
+	public boolean near(boolean near) { return diffused != null && Diffused.near(near); }
+
+	/** The function that says where the ground is about. */
+	public DensityFunction guide(DensityFunction named, DensityFunction density) { return diffused == null ? named : density; }
+
 	public static RandomState create(HolderGetter<NormalNoise.NoiseParameters> noises, long seed, NoiseGeneratorSettings settings, boolean noise) {
-		return new RandomState(net.minecraft.world.level.levelgen.RandomState.create(settings, noises, seed), seed, noise ? settings : null);
+		var overworld = overworld();
+		if (overworld != null) overworld.set(true);
+		try {
+			return new RandomState(net.minecraft.world.level.levelgen.RandomState.create(settings, noises, seed), seed, noise ? settings : null);
+		} finally {
+			if (overworld != null) overworld.remove();
+		}
 	}
 
 	public SurfaceSystem materialSystem() { return mc.surfaceSystem(); }
@@ -70,6 +107,46 @@ public final class RandomState {
 		return s;
 	}
 
+	/** ReTerraForged and what came after it leave holes in the functions, and put into the game's noise what fills them. */
+	private java.lang.reflect.Method fills;
+
+	/** FreeTerraForged only fills the holes for a world that is just being opened as the overworld. Null without it. */
+	@SuppressWarnings("unchecked")
+	private static ThreadLocal<Boolean> overworld() {
+		for (var i : net.minecraft.world.level.levelgen.RandomState.class.getInterfaces()) if (i.getName().contains("terraforged")) try {
+			return (ThreadLocal<Boolean>) i.getClassLoader().loadClass(i.getPackageName() + ".FTFWorldGenContext").getField("IS_VANILLA_OVERWORLD").get(null);
+		} catch (ReflectiveOperationException e) {
+			// ReTerraForged itself always does.
+		}
+		return null;
+	}
+
+	/** Like the game does for the noise of its own world. */
+	public RandomState filled(net.minecraft.core.RegistryAccess registries) {
+		if (fills != null) try {
+			fills.getDeclaringClass().getMethod("initialize", net.minecraft.core.RegistryAccess.class).invoke(mc, registries);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		return this;
+	}
+
+	private Object context() {
+		try {
+			return fills.getDeclaringClass().getMethod("generatorContext").invoke(mc);
+		} catch (ReflectiveOperationException e) {
+			return null;
+		}
+	}
+
+	private DensityFunction filled(DensityFunction f) {
+		try {
+			return Eroded.of((DensityFunction) fills.invoke(mc, f), this::context);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Puts the noise of this world into functions, like the game does when a world is opened. */
 	private final DensityFunction.Visitor wiring = new DensityFunction.Visitor() {
 		@Override public DensityFunction apply(DensityFunction f) {
@@ -81,6 +158,8 @@ public final class RandomState {
 
 		private DensityFunction wire(DensityFunction f) {
 			boolean old = settings != null && settings.useLegacyRandomSource();
+			if (fills != null && f.getClass().getPackageName().contains("terraforged")) return filled(f);
+			if (diffused != null && Diffused.is(f)) return diffused;
 			if (f instanceof BlendedNoise b) return b.withNewRandom(old ? new LegacyRandomSource(seed) : random.fromHashOf(Identifier.withDefaultNamespace("terrain")));
 			if (f instanceof DensityFunctions.EndIslandDensityFunction) return new DensityFunctions.EndIslandDensityFunction(seed);
 			if (f instanceof DensityFunctions.Marker m) return new Cached(ids++, m.type(), m.wrapped(), settings == null ? 4 : settings.noiseSettings().getCellWidth(), settings == null ? 8 : settings.noiseSettings().getCellHeight());
@@ -107,11 +186,26 @@ public final class RandomState {
 		return new Flat(getSampler(r.temperature()), getSampler(r.vegetation()), getSampler(r.continents()), getSampler(r.erosion()), getSampler(r.ridges()));
 	}
 
+	private volatile net.minecraft.world.level.biome.Climate.Sampler sampler;
+
+	/** The climate as chunks get it: with one value for a square of 4 blocks where the functions say so, which the game's own sampler leaves out. */
+	public net.minecraft.world.level.biome.Climate.Sampler sampler() {
+		if (settings == null) return mc.sampler();
+		if (sampler == null) {
+			var c = climate();
+			var depth = getSampler(settings.noiseRouter().depth());
+			sampler = new net.minecraft.world.level.biome.Climate.Sampler(c.temperature().f(), c.humidity().f(), c.continentalness().f(), c.erosion().f(), depth.f(), c.weirdness().f(), mc.sampler().spawnTarget());
+		}
+		return sampler;
+	}
+
 	/** Biomes by quarters of 4 blocks, straight from the game. */
 	public BiomeManager.NoiseBiomeSource biomes(BiomeSource source) {
-		var s = mc.sampler();
+		if (diffused != null && source.getClass().getSimpleName().equals("TerrainDiffusionBiomeSource")) return diffused.biomes(source);
 		// Others add to the game's sampler what theirs needs, like the seed for the End.
-		if (!(source instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource)) return (x, y, z) -> source.getNoiseBiome(x, y, z, s);
+		// The one of Lithostitched only changes what the climate leads to.
+		if (!(source instanceof net.minecraft.world.level.biome.MultiNoiseBiomeSource) && !source.getClass().getSimpleName().equals("InjectorBiomeSource")) return (x, y, z) -> source.getNoiseBiome(x, y, z, mc.sampler());
+		var s = sampler();
 		if (upright == null) upright = upright(s);
 		if (!upright) return (x, y, z) -> source.getNoiseBiome(x, y, z, s);
 		var columns = new Climate.Sampler(new Column(s.temperature(), false), new Column(s.humidity(), false), new Column(s.continentalness(), false), new Column(s.erosion(), false), new Column(s.depth(), true), new Column(s.weirdness(), false), s.spawnTarget());

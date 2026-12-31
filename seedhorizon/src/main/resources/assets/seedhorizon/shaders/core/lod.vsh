@@ -27,14 +27,17 @@ uniform usamplerBuffer Faces;
 layout(location = 0) out vec2 across;
 layout(location = 1) flat out int number;
 
+// How far round the ball something lies: over: so far beyond the flat disc. A radius below 0 is the inside of a hollow ball.
+float round_(float over, float radius) { return radius == 0.0 ? 0.0 : radius > 0.0 ? clamp(over / radius, 0.0, 1.5) : clamp(over / radius, -2.6, 0.0); }
+
 // The same as bend(p) - bend(anchor), for places far away seen through the zoom: there p itself is only known to a sixteenth of
 // a block, which would tear the faces apart. d: exact way on the map from the anchor, p and from: from the camera to both places,
 // h: height above the sea. The anchor lies on the sea.
 vec3 between(vec2 d, vec2 p, vec2 from, float h, float radius, float flatly) {
     float way = length(p), wayFrom = length(from), more = dot(d, p + from) / max(way + wayFrom, 0.001);
-    float a = radius == 0.0 ? 0.0 : clamp((way - flatly) / radius, 0.0, 1.5), b = radius == 0.0 ? 0.0 : clamp((wayFrom - flatly) / radius, 0.0, 1.5);
+    float a = round_(way - flatly, radius), b = round_(wayFrom - flatly, radius), most = radius > 0.0 ? 1.5 : 2.6;
     if (a == 0.0 && b == 0.0) return vec3(d.x, h, d.y);
-    float turn = sin((a > 0.0 && b > 0.0 && a < 1.5 && b < 1.5 ? more / radius : a - b) * 0.5), mid = (a + b) * 0.5;
+    float turn = sin((a * b > 0.0 && abs(a) < most && abs(b) < most ? more / radius : a - b) * 0.5), mid = (a + b) * 0.5;
     float out_ = min(way, flatly) - min(wayFrom, flatly) + 2.0 * radius * cos(mid) * turn + h * sin(a);
     vec2 side = (p * out_ + (min(wayFrom, flatly) + radius * sin(b)) * (d - from * (more / max(wayFrom, 0.001)))) / max(way, 0.001);
     return vec3(side.x, h * cos(a) - 2.0 * radius * sin(mid) * turn, side.y);
@@ -42,7 +45,7 @@ vec3 between(vec2 d, vec2 p, vec2 from, float h, float radius, float flatly) {
 
 // Lays a point of the flat map onto the ball, like Globe.place. planet: radius (0: none), radius of the flat disc around the camera, sea level.
 vec3 bend(vec3 p, vec3 planet) {
-    float way = length(p.xz), a = clamp((way - planet.y) / max(planet.x, 1.0), 0.0, 1.5);
+    float way = length(p.xz), a = round_(way - planet.y, planet.x);
     if (planet.x == 0.0 || a == 0.0) return p;
     float h = p.y - planet.z, s = sin(a * 0.5);
     return vec3(p.xz / way * (planet.y + (planet.x + h) * sin(a)), planet.z + h * cos(a) - 2.0 * planet.x * s * s).xzy;

@@ -25,7 +25,18 @@ final class BuildTest {
 		"fill 688 60 576 735 64 623 dirt", "fill 688 65 576 735 77 623 nether_wart_block outline", "fill 688 78 576 735 78 623 sandstone", "fill 710 0 598 713 59 601 stripped_oak_log"
 	};
 
+	/** Everything the game draws by code, facing south, and a beacon. */
+	static final String[] THINGS = {
+		"fill 600 130 600 632 130 616 smooth_stone", "setblock 602 131 604 chest[facing=south]", "setblock 604 131 604 chest[facing=south,type=right]", "setblock 605 131 604 chest[facing=south,type=left]", "setblock 607 131 604 ender_chest[facing=south]",
+		"setblock 609 131 604 copper_chest[facing=south]", "setblock 611 131 604 chest[facing=east]", "setblock 613 131 604 barrel[facing=south]", "setblock 615 131 604 enchanting_table", "setblock 617 131 604 lectern[facing=south]",
+		"setblock 602 131 609 red_bed[facing=north,part=foot]", "setblock 602 131 608 red_bed[facing=north,part=head]", "setblock 605 131 608 oak_sign[rotation=0]", "setblock 607 131 608 birch_sign[rotation=2]", "setblock 609 132 607 stone", "setblock 609 132 608 cherry_wall_sign[facing=south]",
+		"setblock 611 133 608 stone", "setblock 611 132 608 crimson_hanging_sign[rotation=0]", "setblock 613 131 608 red_banner[rotation=0]", "setblock 615 133 607 stone", "setblock 615 133 608 blue_wall_banner[facing=south]",
+		"setblock 602 131 613 skeleton_skull[rotation=0]", "setblock 604 131 613 creeper_head[rotation=0]", "setblock 606 131 613 shulker_box", "setblock 608 131 613 lime_shulker_box", "setblock 610 131 613 decorated_pot", "setblock 612 131 613 bell[facing=south]", "setblock 614 131 613 conduit[waterlogged=false]", "setblock 616 131 613 dragon_head[rotation=0]",
+		"fill 624 131 604 626 131 606 iron_block", "setblock 625 132 605 beacon", "setblock 625 140 605 red_stained_glass", "setblock 625 170 605 yellow_stained_glass"
+	};
+
 	static void run(ClientGameTestContext ctx) {
+		boolean things = System.getProperty("lodtest.things") != null;
 		String[] spots = System.getProperty("lodtest.spots", "617 172 685 180 5 1;617 172 685 180 3 3;630 172 670 180 2 4;665 200 545 40 25 1;560 120 640 110 14 1;640 160 540 -50 12 1").split(";");
 		ctx.runOnClient(mc -> {
 			mc.options.vignette().set(false);
@@ -39,7 +50,7 @@ final class BuildTest {
 			server.runCommand("forceload add 575 595 665 615");
 			server.runCommand("forceload add 688 576 735 623");
 			ctx.waitTicks(60);
-			for (String w : WORKS) {
+			for (String w : things ? THINGS : WORKS) {
 				// High above the trees.
 				String[] p = w.split(" ");
 				p[2] = "" + (Integer.parseInt(p[2]) + 70);
@@ -57,10 +68,10 @@ final class BuildTest {
 				ctx.waitTicks(40);
 				System.out.println("LODTEST pack " + ctx.computeOnClient(mc -> Shaders.state()));
 			}
-			for (int real = 0; real < 2; real++) for (int i = 0; i < spots.length; i++) {
-				boolean r = real == 1;
+			for (int real = 0; real < (things ? 3 : 2); real++) for (int i = 0; i < spots.length; i++) {
+				boolean r = real >= 1, off = real == 2;
 				ctx.runOnClient(mc -> {
-					Config.INSTANCE.enabled = true;
+					Config.INSTANCE.enabled = !off;
 					mc.options.renderDistance().set(r ? 8 : 2);
 				});
 				String[] s = spots[i].split(" ");
@@ -72,7 +83,7 @@ final class BuildTest {
 				for (String time : new String[]{"noon", "midnight"}) {
 					server.runCommand("time set " + time);
 					ctx.waitTicks(4);
-					String shot = "lod-build-" + i + "-" + time + (r ? "-b-real" : "-a-lod");
+					String shot = "lod-build-" + i + "-" + time + (off ? "-c-off" : r ? "-b-real" : "-a-lod");
 					// Packs adapt to a new picture size over many frames.
 					if (pack.isEmpty()) ctx.takeScreenshot(TestScreenshotOptions.of(shot).withSize(1200, 675));
 					else {
@@ -83,6 +94,7 @@ final class BuildTest {
 			}
 			System.setProperty("lodtest.zoom", "1");
 		}
+		if (things) return;
 		// After closing, everything has to come back from the files.
 		var tile = new dev.seedhorizon.TileData();
 		var dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("seedhorizon/New World/minecraft_overworld");

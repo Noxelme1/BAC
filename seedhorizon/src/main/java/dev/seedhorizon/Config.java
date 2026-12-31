@@ -8,7 +8,10 @@ import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 
 public final class Config {
-	public enum Smoothing { OFF, FAST, NICE, TEMPORAL }
+	public enum Smoothing { OFF, FAST, NICE, TEMPORAL, SHADED;
+		/** Mixes the last pictures. SHADED: with soft shadows. */
+		public boolean overTime() { return this == TEMPORAL || this == SHADED; }
+	}
 	public enum Fog { FADE, FOG_AND_FADE, FOG, OFF }
 	public enum Curvature {
 		/** The three in the middle are from before there was a slider. */
@@ -20,6 +23,8 @@ public final class Config {
 	}
 
 	public static final int BORDER = 1_875_000;
+	/** As far beyond it as numbers go. The game makes no chunks there, but its seed says what they would be like. */
+	public static final int FARTHEST = 16 << 20;
 
 	public boolean enabled = true;
 	/** Always start Minecraft with its Vulkan renderer. */
@@ -35,7 +40,7 @@ public final class Config {
 	public float pixels = 6;
 	/** The same up to 0.6.5: a tile is split while the camera is closer than this many times its size. */
 	private Float quality;
-	/** Which changes of the defaults these settings have been through. 1: OpenGL up to 26.3. */
+	/** Which changes of the defaults these settings have been through. 1: OpenGL up to 26.3. 2: no caves. */
 	private int changes;
 	/** Vulkan was only on because it used to be the default: the game is to forget it, too. */
 	public transient boolean leaveVulkan;
@@ -43,6 +48,8 @@ public final class Config {
 	public int sharp = Integer.getInteger("lodtest.sharp", 64);
 	/** Far cells look like single blocks as big as they are, instead of ground with many small ones. */
 	public boolean blocks = System.getProperty("lodtest.noblocks") == null;
+	/** No detail that is too small on screen to be made out. Zooming in still brings it. */
+	public boolean thrifty = System.getProperty("lodtest.wasteful") == null;
 	/** Whoever stands still gets finer and finer land, as long as the frame rate stays above what the screen can show. */
 	public boolean refine = System.getProperty("lodtest.norefine") == null;
 	/** Smooth the stairs along edges. */
@@ -52,7 +59,7 @@ public final class Config {
 	public Curvature curvature = Curvature.OWN;
 	/** The largest is the earth, with one block to the metre. */
 	public static final int MIN_RADIUS = 1000, MAX_RADIUS = 6_371_000;
-	/** For Curvature.OWN, in blocks. */
+	/** For Curvature.OWN, in blocks. Less than 0: the land bends up instead of down. */
 	public int radius = 300_000;
 	public Fog fog = Fog.FOG;
 	public boolean trees = true;
@@ -74,8 +81,8 @@ public final class Config {
 	public boolean borderFade = true;
 	/** Numbers about the distance in the corner of the screen. */
 	public boolean overlay;
-	/** Show the openings of caves and ravines in the distance. */
-	public boolean caves = System.getProperty("lodtest.nocaves") == null;
+	/** Show caves and the openings of caves and ravines in the distance. Only for those who turn it on. */
+	public boolean caves = Boolean.getBoolean("lodtest.caves");
 	/** Own worlds: let the game grow every tree independently of the order in which chunks load, so that the distance shows the real ones. */
 	public boolean fixedTrees = System.getProperty("lodtest.vanillatrees") == null;
 	/** Own worlds: see and walk through nether portals. */
@@ -120,30 +127,36 @@ public final class Config {
 				c.leaveVulkan = true;
 			}
 		}
+		if (c.changes < 2) {
+			c.changes = 2;
+			c.caves = Boolean.getBoolean("lodtest.caves");
+		}
 		if (c.curvature == null) c.curvature = Curvature.OWN;
 		if (c.curvature.radius > 0) c.bend((int) c.curvature.radius);
 		if (c.fog == null) c.fog = Fog.FOG;
 		if (c.smooth == null) c.smooth = Smoothing.OFF;
-		c.distance = Math.clamp(c.distance, 32, BORDER);
+		c.distance = Math.clamp(c.distance, 32, FARTHEST);
 		// What it came to on a screen with 1440 rows.
 		if (c.quality != null) c.pixels = SettingsScreen.PIXELS.get(SettingsScreen.nearest(SettingsScreen.PIXELS, 16 / Math.max(1f, c.quality)));
 		c.quality = null;
 		c.pixels = Math.clamp(c.pixels, 1f, 16f);
 		c.sharp = Math.clamp(c.sharp, 0, 128);
-		c.radius = Math.clamp(c.radius, MIN_RADIUS, MAX_RADIUS);
+		c.radius = limited(c.radius);
 		c.memory = Math.clamp(c.memory, 0, MOST_MEMORY);
 		c.upload = Math.clamp(c.upload, 0, MOST_UPLOAD);
 		c.threads = Math.clamp(c.threads, 0, Runtime.getRuntime().availableProcessors());
 		return c;
 	}
 
-	/** Radius of the planet in blocks; 0 means flat. */
+	private static int limited(int radius) { return radius < 0 ? Math.clamp(radius, -MAX_RADIUS, -MIN_RADIUS) : Math.clamp(radius, MIN_RADIUS, MAX_RADIUS); }
+
+	/** Radius of the planet in blocks; 0 means flat, less than 0 that one is inside of it. */
 	public double planet() { return curvature == Curvature.OWN ? radius : curvature.radius; }
 
 	/** 0: flat. */
 	public void bend(int radius) {
 		curvature = radius == 0 ? Curvature.OFF : Curvature.OWN;
-		if (radius != 0) this.radius = Math.clamp(radius, MIN_RADIUS, MAX_RADIUS);
+		if (radius != 0) this.radius = limited(radius);
 	}
 
 	/**
